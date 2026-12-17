@@ -1,5 +1,5 @@
 /*
- * PSP-Recalibrate's calibration app: shows the stick as it is and as games will get it,
+ * PSP-Calibrate's calibration app: shows the stick as it is and as games will get it,
  * measures it (let go, turned round, let go from every side), and saves what it measured to
  * the settings file the plugin reads when a game starts. Also adjusts the correction.
  *
@@ -17,10 +17,10 @@
 #include "input.h"
 #include "measure.h"
 #include "store.h"
-#include "../common/recal_core.h"
-#include "../common/recal_link.h"
+#include "../common/cal_core.h"
+#include "../common/cal_link.h"
 
-PSP_MODULE_INFO("Recalibrate", 0, 0, 2);
+PSP_MODULE_INFO("Calibrate", 0, 0, 3);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
 PSP_HEAP_SIZE_KB(1024);
 
@@ -47,15 +47,15 @@ static const char *const SMOOTHING[] = {"Off", "Light", "Medium", "Strong"};
 static struct {
     int screen, dirty, menu, row;
     char app_dir[192];
-    recal_settings saved;       /* as in the file (the defaults if there is none) */
+    cal_settings saved;       /* as in the file (the defaults if there is none) */
     int saved_state;
     int saved_now;              /* saved since the app started */
-    recal_settings work;        /* being calibrated or adjusted */
+    cal_settings work;        /* being calibrated or adjusted */
     int result_ok;
     measure meas;
-    recal_map map;              /* the correction the gate shows */
-    recal_settings shown;       /* ...and the settings it is from */
-    recal_state state;
+    cal_map map;              /* the correction the gate shows */
+    cal_settings shown;       /* ...and the settings it is from */
+    cal_state state;
     int plugin_files, plugin_key;
     int sectors_key, release_key;
     char toast[96];
@@ -93,12 +93,12 @@ static void setup_callbacks(void)
         sceKernelStartThread(th, 0, NULL);
 }
 
-static void use_map(const recal_settings *s, int active)
+static void use_map(const cal_settings *s, int active)
 {
-    recal_prepare(&g.map, active ? s : NULL);
+    cal_prepare(&g.map, active ? s : NULL);
     if (active && s)
         g.shown = *s;
-    recal_reset(&g.state);
+    cal_reset(&g.state);
     g.dirty = 1;
 }
 
@@ -152,7 +152,7 @@ static void draw_gate_static(void)
                 ry = 128 + (int)(dy * 128 / GATE_R);
                 rx = rx < 0 ? 0 : rx > 255 ? 255 : rx;
                 ry = ry < 0 ? 0 : ry > 255 ? 255 : ry;
-                recal_correct(&g.map, rx, ry, &ox, &oy, &dead);
+                cal_correct(&g.map, rx, ry, &ox, &oy, &dead);
                 if (dead)
                     gfx_blend(px, py, C_ACCENT, 76);
             }
@@ -163,10 +163,10 @@ static void draw_gate_static(void)
        reads as let go after one (outlined). */
     if (g.map.active && g.map.strength > 0) {
         int d;
-        for (d = 0; d < RECAL_DIRS; d++)
+        for (d = 0; d < CAL_DIRS; d++)
             if ((g.map.traps >> d) & 1) {
-                const recal_band *b = &g.shown.stuck[d];
-                const recal_trap *t = &g.map.trap[d];
+                const cal_band *b = &g.shown.stuck[d];
+                const cal_trap *t = &g.map.trap[d];
                 draw_box(t->out_lo_x, t->out_hi_x, t->out_lo_y, t->out_hi_y, 0, 70);
                 draw_box(b->lo_x, b->hi_x, b->lo_y, b->hi_y, 110, 200);
             }
@@ -214,9 +214,9 @@ static void draw_gate_dynamic(int show_games)
     snprintf(text, sizeof(text), "Stick %d, %d", g.in.x, g.in.y);
     gfx_text(&font_s, VIEW_X + 12, VIEW_Y + 20, text, C_TEXT2);
     if (show_games) {
-        recal_apply(&g.map, &g.state, &cx, &cy, g.in.time, NULL);
+        cal_apply(&g.map, &g.state, &cx, &cy, g.in.time, NULL);
         if (g.state.stuck >= 0) {
-            const recal_trap *t = &g.map.trap[g.state.stuck];
+            const cal_trap *t = &g.map.trap[g.state.stuck];
             draw_box(t->out_lo_x, t->out_hi_x, t->out_lo_y, t->out_hi_y, 0, 256);
             gfx_text(&font_s, VIEW_X + 12, VIEW_Y + VIEW_H - 10, "Let go: read as centred", C_ACCENT);
         }
@@ -246,15 +246,15 @@ static int plugin_key(void)
 
 static void plugin_note(const char **text, color *c, const char **pill, color *pill_color)
 {
-    int settings = RECAL_ST_SETTINGS(g.in.plugin_state);
+    int settings = CAL_ST_SETTINGS(g.in.plugin_state);
 
-    if (g.in.plugin && g.in.plugin_version < RECAL_PLUGIN_VERSION) {
+    if (g.in.plugin && g.in.plugin_version < CAL_PLUGIN_VERSION) {
         /* Version 0.1.0's plugin cannot read this version's settings, and leaves the stick as
            it is. */
         *pill = "Plugin out of date";
         *pill_color = C_WARN;
         *c = C_WARN;
-        *text = "The plugin on the PSP is an older version. Install this one with PSP-Recalibrate on a PC.";
+        *text = "The plugin on the PSP is an older version. Install this one with PSP-Calibrate on a PC.";
         return;
     }
     if (g.in.plugin) {
@@ -265,10 +265,10 @@ static void plugin_note(const char **text, color *c, const char **pill, color *p
                game starts. */
             *text = "The plugin is on: games started from now on get the new settings.";
             *c = C_TEXT2;
-        } else if (settings == RECAL_OK) {
+        } else if (settings == CAL_OK) {
             *text = "The plugin is on: games get the corrected stick.";
             *c = C_TEXT2;
-        } else if (settings == RECAL_MISSING) {
+        } else if (settings == CAL_MISSING) {
             *text = "The plugin is on and waits for a calibration.";
             *c = C_WARN;
         } else {
@@ -283,7 +283,7 @@ static void plugin_note(const char **text, color *c, const char **pill, color *p
     switch (g.plugin_files) {
     case PLUGIN_MISSING:
         *pill = "Plugin not installed";
-        *text = "The plugin is not installed. Install it with PSP-Recalibrate on a PC.";
+        *text = "The plugin is not installed. Install it with PSP-Calibrate on a PC.";
         break;
     case PLUGIN_LISTED_ON:
         *pill = "Plugin not running";
@@ -306,7 +306,7 @@ static void draw_header(void)
     gfx_round_rect(10, 6, 19, 19, 5, C_ACCENT, 256);
     gfx_ring(19.5f, 15.5f, 5.2f, 1.6f, C_INK0, 256);
     gfx_circle(19.5f, 15.5f, 1.9f, C_INK0, 256);
-    gfx_text(&font_mb, 37, 20, "Recalibrate", C_TEXT);
+    gfx_text(&font_mb, 37, 20, "Calibrate", C_TEXT);
     plugin_note(&note, &c, &pill, &pill_color);
     w = gfx_text_width(&font_s, pill);
     gfx_round_rect((float)(SCR_W - 10 - w - 26), 7, (float)(w + 26), 17, 8.5f, C_WHITE, 20);
@@ -342,11 +342,11 @@ static void value_row(int y, const char *name, const char *value, int selected, 
 /* ---- the screens: what stays the same ----------------------------------------------------- */
 
 /* Where the stick stays off after a let-go, in words: "after down", "after 2 sides" or "nowhere". */
-static void stays_off(const recal_settings *s, char *text, int size)
+static void stays_off(const cal_settings *s, char *text, int size)
 {
     int d, n = 0, last = 0;
 
-    for (d = 0; d < RECAL_DIRS; d++)
+    for (d = 0; d < CAL_DIRS; d++)
         if (s->stuck[d].set) {
             n++;
             last = d;
@@ -354,12 +354,12 @@ static void stays_off(const recal_settings *s, char *text, int size)
     if (n == 0)
         snprintf(text, size, "nowhere");
     else if (n == 1)
-        snprintf(text, size, "after %s", RECAL_DIR_WORDS[last]);
+        snprintf(text, size, "after %s", CAL_DIR_WORDS[last]);
     else
         snprintf(text, size, "after %d sides", n);
 }
 
-static void deadzone_text(const recal_settings *s, char *text, int size)
+static void deadzone_text(const cal_settings *s, char *text, int size)
 {
     snprintf(text, size, s->format == 1 ? "%d%%" : "+%d%%", s->deadzone);
 }
@@ -375,7 +375,7 @@ static void draw_home(void)
 
     gfx_card(PANEL_X, VIEW_Y, PANEL_W, 102);
     label("CALIBRATION", C_TEXT3);
-    if (g.saved_state == RECAL_OK) {
+    if (g.saved_state == CAL_OK) {
         gfx_text(&font_l, TEXT_X, 86, "Calibrated", C_TEXT);
         if (g.saved.date[0]) {
             snprintf(text, sizeof(text), "Measured %s", g.saved.date);
@@ -392,7 +392,7 @@ static void draw_home(void)
                      g.saved.center_y, where);
         }
         gfx_text(&font_s, TEXT_X, 126, text, C_TEXT2);
-    } else if (g.saved_state == RECAL_MISSING) {
+    } else if (g.saved_state == CAL_MISSING) {
         gfx_text(&font_l, TEXT_X, 86, "Not calibrated yet", C_TEXT);
         gfx_text_wrap(&font_s, TEXT_X, 106, TEXT_W, 16,
                       "Choose Calibrate. Until then the plugin leaves the stick as it is.", C_TEXT2);
@@ -403,7 +403,7 @@ static void draw_home(void)
     }
 
     for (i = 0; i < 2; i++) {
-        int y = 152 + i * 30, enabled = i == 0 || g.saved_state == RECAL_OK;
+        int y = 152 + i * 30, enabled = i == 0 || g.saved_state == CAL_OK;
         if (g.menu == i) {
             gfx_round_rect(PANEL_X, (float)y, PANEL_W, 26, 7, C_INK3, 256);
             gfx_round_rect(PANEL_X + 5, (float)(y + 7), 3, 12, 1.5f, C_ACCENT, 256);
@@ -443,7 +443,7 @@ static void draw_calib(void)
     gfx_text(&font_l, TEXT_X, 88, titles[step], C_TEXT);
     if (step == STEP_RELEASE)
         snprintf(body, sizeof(body), "Push the stick all the way %s and let go. Wherever it stops counts, even away "
-                 "from the middle.", d >= 0 ? RECAL_DIR_WORDS[d] : "out");
+                 "from the middle.", d >= 0 ? CAL_DIR_WORDS[d] : "out");
     else
         snprintf(body, sizeof(body), "%s", bodies[step]);
     gfx_text_wrap(&font_m, TEXT_X, 112, TEXT_W, 19, body, C_TEXT2);
@@ -508,7 +508,7 @@ static void row_text(int row, char *text, int size, const char **name, const cha
         break;
     case ROW_RELEASE: {
         int d, any = 0;
-        for (d = 0; d < RECAL_DIRS; d++)
+        for (d = 0; d < CAL_DIRS; d++)
             any |= g.work.stuck[d].set;
         *name = "After a let-go";
         snprintf(text, size, "%s", g.work.release ? "On" : "Off");
@@ -633,7 +633,7 @@ static void draw_dynamic(void)
 static void go_home(void)
 {
     g.screen = SCR_HOME;
-    use_map(&g.saved, g.saved_state == RECAL_OK);
+    use_map(&g.saved, g.saved_state == CAL_OK);
 }
 
 static void start_calibration(void)
@@ -652,7 +652,7 @@ static void save(void)
         return;
     }
     g.saved = g.work;
-    g.saved_state = RECAL_OK;
+    g.saved_state = CAL_OK;
     g.saved_now = 1;
     toast(g.in.plugin ? "Saved. Start a game to use it." : "Saved. Turn the plugin on to use it in games.", C_OK);
     go_home();
@@ -667,16 +667,16 @@ static void change(int row, int step)
 {
     switch (row) {
     case ROW_DEADZONE:
-        g.work.deadzone = clampi(g.work.deadzone + step, 0, RECAL_DEADZONE_MAX);
+        g.work.deadzone = clampi(g.work.deadzone + step, 0, CAL_DEADZONE_MAX);
         break;
     case ROW_STRENGTH:
         g.work.strength = clampi(g.work.strength + step * 5, 0, 100);
         break;
     case ROW_REACH:
-        g.work.reach = clampi(g.work.reach + step, RECAL_REACH_MIN, 100);
+        g.work.reach = clampi(g.work.reach + step, CAL_REACH_MIN, 100);
         break;
     case ROW_SMOOTHING:
-        g.work.smoothing = clampi(g.work.smoothing + step, 0, RECAL_SMOOTHING_MAX);
+        g.work.smoothing = clampi(g.work.smoothing + step, 0, CAL_SMOOTHING_MAX);
         break;
     case ROW_RELEASE:
         g.work.release = !g.work.release;
@@ -702,7 +702,7 @@ static void update(void)
         if (p & PSP_CTRL_CROSS) {
             if (g.menu == 0) {
                 start_calibration();
-            } else if (g.saved_state == RECAL_OK) {
+            } else if (g.saved_state == CAL_OK) {
                 g.work = g.saved;
                 g.row = 0;
                 g.screen = SCR_ADJUST;
@@ -797,17 +797,17 @@ static void log_shot(const char *name)
     if (g.screen == SCR_CALIB && g.meas.step == STEP_RELEASE)
         n += snprintf(line + n, sizeof(line) - n, " letgoes=%d/%d wanted=%s", measure_releases_done(&g.meas),
                       measure_releases_needed(&g.meas),
-                      measure_wanted(&g.meas) >= 0 ? RECAL_DIR_KEYS[measure_wanted(&g.meas)] : "none");
+                      measure_wanted(&g.meas) >= 0 ? CAL_DIR_KEYS[measure_wanted(&g.meas)] : "none");
     if (g.screen == SCR_RESULT && g.result_ok) {
         int d;
         n += snprintf(line + n, sizeof(line) - n, " center=%d,%d range=%d-%d,%d-%d deadzone=%d", g.work.center_x,
                       g.work.center_y, g.work.min_x, g.work.max_x, g.work.min_y, g.work.max_y, g.work.deadzone);
-        for (d = 0; d < RECAL_DIRS; d++)
+        for (d = 0; d < CAL_DIRS; d++)
             if (g.work.stuck[d].set)
-                n += snprintf(line + n, sizeof(line) - n, " stays_%s", RECAL_DIR_KEYS[d]);
+                n += snprintf(line + n, sizeof(line) - n, " stays_%s", CAL_DIR_KEYS[d]);
     }
     if (g.screen != SCR_CALIB && g.state.stuck >= 0)
-        n += snprintf(line + n, sizeof(line) - n, " letgo_%s", RECAL_DIR_KEYS[g.state.stuck]);
+        n += snprintf(line + n, sizeof(line) - n, " letgo_%s", CAL_DIR_KEYS[g.state.stuck]);
     if (g.screen == SCR_RESULT && !g.result_ok)
         n += snprintf(line + n, sizeof(line) - n, " failed");
     if (g.screen == SCR_ADJUST)
@@ -815,7 +815,7 @@ static void log_shot(const char *name)
                       g.row, g.work.deadzone, g.work.strength, g.work.reach, g.work.smoothing, g.work.release,
                       g.work.recenter);
     n += snprintf(line + n, sizeof(line) - n, " settings=%s plugin=%s\n", states[g.saved_state],
-                  !g.in.plugin ? "off" : g.in.plugin_version < RECAL_PLUGIN_VERSION ? "old" : "on");
+                  !g.in.plugin ? "off" : g.in.plugin_version < CAL_PLUGIN_VERSION ? "old" : "on");
     if (g.log >= 0)
         sceIoWrite(g.log, line, n);
 }
@@ -837,7 +837,7 @@ int main(int argc, char *argv[])
     char path[256], *slash;
 
     setup_callbacks();
-    snprintf(g.app_dir, sizeof(g.app_dir), "ms0:/PSP/GAME/Recalibrate");
+    snprintf(g.app_dir, sizeof(g.app_dir), "ms0:/PSP/GAME/Calibrate");
     if (argc > 0 && argv[0] && (slash = strrchr(argv[0], '/')) != NULL && slash - argv[0] < (int)sizeof(g.app_dir)) {
         memcpy(g.app_dir, argv[0], slash - argv[0]);
         g.app_dir[slash - argv[0]] = 0;
@@ -853,10 +853,10 @@ int main(int argc, char *argv[])
         snprintf(path, sizeof(path), "%s/shots/states.txt", g.app_dir);
         g.log = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     }
-    recal_defaults(&g.saved);
+    cal_defaults(&g.saved);
     g.saved_state = store_load(&g.saved);
-    if (g.saved_state != RECAL_OK)
-        recal_defaults(&g.saved);
+    if (g.saved_state != CAL_OK)
+        cal_defaults(&g.saved);
     g.plugin_files = store_plugin();
     go_home();
 

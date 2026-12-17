@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    psp_recalibrate_lib::run()
+    psp_calibrate_lib::run()
 }

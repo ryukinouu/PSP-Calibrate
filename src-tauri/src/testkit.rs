@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// An empty scratch folder of its own for one test.
 pub fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("psp-recalibrate-test-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("psp-calibrate-test-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -16,7 +16,7 @@ pub fn isolate() -> PathBuf {
     static ONCE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     ONCE.get_or_init(|| {
         let dir = scratch("data");
-        std::env::set_var("PSP_RECALIBRATE_DATA", &dir);
+        std::env::set_var(crate::changes::DATA_VARIABLE, &dir);
         dir
     })
     .clone()

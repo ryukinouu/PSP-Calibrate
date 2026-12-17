@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PSP-Recalibrate",
-  "version": "0.2.4",
-  "identifier": "io.github.ryukinouu.psprecalibrate",
+  "productName": "PSP-Calibrate",
+  "version": "0.3.0",
+  "identifier": "io.github.ryukinouu.pspcalibrate",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1440",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PSP-Recalibrate",
+        "title": "PSP-Calibrate",
         "width": 1000,
         "height": 700,
         "minWidth": 820,

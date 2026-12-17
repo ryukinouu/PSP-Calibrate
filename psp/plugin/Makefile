@@ -1,4 +1,4 @@
-TARGET = recalibrate
+TARGET = calibrate
 OBJS = main.o core.o sysctrl.o exports.o
 
 CFLAGS = -O2 -G0 -Wall -Wextra -Werror -fno-pic -fno-strict-aliasing -mno-check-zero-division
@@ -14,4 +14,4 @@ USE_KERNEL_LIBS = 1
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build_prx.mak
 
-main.o core.o: ../common/recal_core.h ../common/recal_core.c
+main.o core.o: ../common/cal_core.h ../common/cal_core.c

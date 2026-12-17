@@ -1,6 +1,6 @@
-//! The settings file the plugin reads, `SEPLUGINS/recalibrate/settings.txt`: what the
+//! The settings file the plugin reads, `SEPLUGINS/calibrate/settings.txt`: what the
 //! calibration app on the PSP measured, and how much correction to use. Read and written here
-//! exactly as the plugin and the app read and write it (psp/common/recal_core.c), so a file this
+//! exactly as the plugin and the app read and write it (psp/common/cal_core.c), so a file this
 //! app saves is one the plugin takes, and one the plugin would refuse is shown as damaged.
 //!
 //! ```text
@@ -350,7 +350,7 @@ pub fn format(c: &Calibration) -> String {
     let t = &c.tuning;
     let v1 = c.format == 1;
     let mut out = String::new();
-    out.push_str("# PSP-Recalibrate settings. The plugin reads them when a game starts; if this file is\n");
+    out.push_str("# PSP-Calibrate settings. The plugin reads them when a game starts; if this file is\n");
     out.push_str("# missing or a value in it is wrong, the stick is left exactly as it is.\n");
     out.push_str(&format!("format = {}\n", c.format));
     if !c.date.is_empty() {
@@ -497,6 +497,17 @@ mod tests {
         let c = parse(text.as_bytes()).unwrap();
         assert_eq!((c.zone, c.stuck, c.jitter, c.tuning.release), ([0; DIRS], [None; DIRS], 0, true));
         assert_eq!(c.tuning.deadzone, DEFAULT_DEADZONE_V1);
+    }
+
+    #[test]
+    fn a_file_from_before_the_new_name_reads_the_same() {
+        // Its first line, a comment, names the app as it was called then.
+        for golden in [GOLDEN_SETTINGS, GOLDEN_SETTINGS_V1] {
+            let then = golden.replace("# PSP-Calibrate settings.", "# PSP-Recalibrate settings.");
+            assert_ne!(then, golden);
+            assert_eq!(parse(then.as_bytes()), parse(golden.as_bytes()));
+            assert_eq!(format(&parse(then.as_bytes()).unwrap()), golden, "written again, it has the name of now");
+        }
     }
 
     #[test]

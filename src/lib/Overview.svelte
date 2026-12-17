@@ -1,5 +1,5 @@
 <script lang="ts">
-  // How PSP-Recalibrate is set up on the PSP: the one thing to do next, what is on the stick,
+  // How PSP-Calibrate is set up on the PSP: the one thing to do next, what is on the stick,
   // where the plugin runs, and how to take it off again.
   import { drift, headline, measuredOn, showIn, staysOff } from './format.ts'
   import { app, go, install, refresh, remove, setPlace, showBackups, turnOff } from './store.svelte.ts'
@@ -9,7 +9,7 @@
   const status = $derived(app.status!)
   const news = $derived(headline(status, app.canInstall))
   const installed = $derived(status.plugin !== 'missing')
-  const needsInstall = $derived(!installed || (app.canInstall && (status.plugin === 'different' || status.app !== 'current')))
+  const needsInstall = $derived(!installed || (app.canInstall && (status.earlier || status.plugin === 'different' || status.app !== 'current')))
   const calibration = $derived(status.settings.state === 'ok' ? status.settings.calibration : null)
 
   const fileWords: Record<FileState, string> = { missing: 'Not on the PSP', current: 'Installed', different: 'Another version' }
@@ -54,7 +54,7 @@
       {/if}
     </div>
     {#if !app.canInstall}
-      <p class="note">This copy of PSP-Recalibrate was built without the PSP's files, so it can show and change what is on the PSP but not install.</p>
+      <p class="note">This copy of PSP-Calibrate was built without the PSP's files, so it can show and change what is on the PSP but not install.</p>
     {/if}
   </section>
 
@@ -90,7 +90,7 @@
         {:else if status.settings.state === 'bad'}
           <span class="clip muted">{status.settings.reason} The plugin leaves the stick as it is.</span>
         {:else}
-          <span class="clip muted">Made on the PSP: start PSP-Recalibrate there and choose Calibrate.</span>
+          <span class="clip muted">Made on the PSP: start PSP-Calibrate there and choose Calibrate.</span>
         {/if}
       </div>
       {#if calibration}

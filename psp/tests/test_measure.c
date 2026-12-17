@@ -48,19 +48,19 @@ typedef struct {
     int set, lo_x, hi_x, lo_y, hi_y;
 } spot;
 
-static const spot REAL[RECAL_DIRS] = {
-    [RECAL_DOWN] = {1, 128, 132, 200, 220},
+static const spot REAL[CAL_DIRS] = {
+    [CAL_DOWN] = {1, 128, 132, 200, 220},
 };
-static const spot FOUR_SIDES[RECAL_DIRS] = {
-    [RECAL_LEFT] = {1, 38, 56, 112, 120},
-    [RECAL_DOWN_LEFT] = {1, 64, 80, 172, 190},
-    [RECAL_DOWN] = {1, 128, 132, 200, 220},
-    [RECAL_DOWN_RIGHT] = {1, 182, 198, 172, 190},
+static const spot FOUR_SIDES[CAL_DIRS] = {
+    [CAL_LEFT] = {1, 38, 56, 112, 120},
+    [CAL_DOWN_LEFT] = {1, 64, 80, 172, 190},
+    [CAL_DOWN] = {1, 128, 132, 200, 220},
+    [CAL_DOWN_RIGHT] = {1, 182, 198, 172, 190},
 };
-static const spot NEIGHBOURS[RECAL_DIRS] = {
-    [RECAL_DOWN] = {1, 128, 132, 200, 220},
-    [RECAL_DOWN_RIGHT] = {1, 140, 152, 196, 214},
-    [RECAL_DOWN_LEFT] = {1, 104, 116, 190, 206},
+static const spot NEIGHBOURS[CAL_DIRS] = {
+    [CAL_DOWN] = {1, 128, 132, 200, 220},
+    [CAL_DOWN_RIGHT] = {1, 140, 152, 196, 214},
+    [CAL_DOWN_LEFT] = {1, 104, 116, 190, 206},
 };
 
 static const spot *stick = REAL;
@@ -89,7 +89,7 @@ static double unit_y(int d)
     return sin(d * 3.14159265 / 4);
 }
 
-/* Where the stick is at the edge in direction d (RECAL_RIGHT ...): a round gate. */
+/* Where the stick is at the edge in direction d (CAL_RIGHT ...): a round gate. */
 static void edge_of(int d, int *x, int *y)
 {
     double c = unit_x(d), s = unit_y(d);
@@ -189,7 +189,7 @@ static void let_go(int d, int *x, int *y, int frames)
 }
 
 /* The whole calibration, done as the app asks. 1 if every let-go counted in time. */
-static int calibrate(recal_settings *s)
+static int calibrate(cal_settings *s)
 {
     int x = REST_X, y = REST_Y, d, tries = 0, done;
 
@@ -202,11 +202,11 @@ static int calibrate(recal_settings *s)
         if (measure_releases_done(&m) != done + 1)
             return 0;
     }
-    recal_defaults(s);
+    cal_defaults(s);
     return m.step == STEP_DONE && measure_result(&m, s);
 }
 
-static recal_settings worn;
+static cal_settings worn;
 
 /* Calibrates the stick and checks that a band was found exactly for the sides it stays off,
    around where it stays. */
@@ -219,26 +219,26 @@ static int calibrated(const char *name)
           measure_releases_done(&m), measure_wanted(&m));
     if (!ok)
         return 0;
-    for (d = 0; d < RECAL_DIRS; d++)
+    for (d = 0; d < CAL_DIRS; d++)
         stuck += stick[d].set;
-    CHECK(m.releases == RECAL_DIRS * RELEASES_EACH + stuck * (RELEASES_STUCK - RELEASES_EACH) &&
+    CHECK(m.releases == CAL_DIRS * RELEASES_EACH + stuck * (RELEASES_STUCK - RELEASES_EACH) &&
               measure_releases_needed(&m) == m.releases,
           "%s: %d let-goes kept, %d asked for", name, m.releases, measure_releases_needed(&m));
-    CHECK(worn.format == 2 && recal_valid(&worn), "%s: the calibration is not valid", name);
+    CHECK(worn.format == 2 && cal_valid(&worn), "%s: the calibration is not valid", name);
     CHECK(abs(worn.center_x - REST_X) <= 1 && abs(worn.center_y - REST_Y) <= 1, "%s: rest point %d,%d", name,
           worn.center_x, worn.center_y);
     CHECK(worn.jitter >= 1 && worn.jitter <= 3, "%s: jitter %d", name, worn.jitter);
-    CHECK(worn.deadzone == RECAL_DEFAULT_MARGIN, "%s: dead zone margin %d", name, worn.deadzone);
-    for (d = 0; d < RECAL_DIRS; d++) {
-        const recal_band *b = &worn.stuck[d];
-        CHECK(worn.zone[d] <= 4, "%s: the rest area reaches %d %% %s", name, worn.zone[d], RECAL_DIR_WORDS[d]);
-        CHECK(b->set == stick[d].set, "%s: a band %s: %d", name, RECAL_DIR_WORDS[d], b->set);
+    CHECK(worn.deadzone == CAL_DEFAULT_MARGIN, "%s: dead zone margin %d", name, worn.deadzone);
+    for (d = 0; d < CAL_DIRS; d++) {
+        const cal_band *b = &worn.stuck[d];
+        CHECK(worn.zone[d] <= 4, "%s: the rest area reaches %d %% %s", name, worn.zone[d], CAL_DIR_WORDS[d]);
+        CHECK(b->set == stick[d].set, "%s: a band %s: %d", name, CAL_DIR_WORDS[d], b->set);
         if (b->set && stick[d].set)
             /* The band holds where it stayed, wiggle and all, and not much more. */
             CHECK(b->lo_x >= stick[d].lo_x - 14 && b->hi_x <= stick[d].hi_x + 14 && b->lo_y >= stick[d].lo_y - 14 &&
                       b->hi_y <= stick[d].hi_y + 14 && b->lo_x <= stick[d].lo_x + 12 && b->hi_x >= stick[d].hi_x - 12 &&
                       b->lo_y <= stick[d].lo_y + 12 && b->hi_y >= stick[d].hi_y - 12,
-                  "%s: the band %s is %d-%d, %d-%d", name, RECAL_DIR_WORDS[d], b->lo_x, b->hi_x, b->lo_y, b->hi_y);
+                  "%s: the band %s is %d-%d, %d-%d", name, CAL_DIR_WORDS[d], b->lo_x, b->hi_x, b->lo_y, b->hi_y);
     }
     return 1;
 }
@@ -248,9 +248,9 @@ static void the_real_stick_is_calibrated(void)
     stick = REAL;
     calibrated("the real stick");
     /* Its band, as the PSP showed it: x about 130, y 200 to 220. */
-    CHECK(worn.stuck[RECAL_DOWN].lo_y >= 188 && worn.stuck[RECAL_DOWN].lo_y <= 205 &&
-              worn.stuck[RECAL_DOWN].hi_y >= 212 && worn.stuck[RECAL_DOWN].hi_y <= 232,
-          "the band below is %d-%d", worn.stuck[RECAL_DOWN].lo_y, worn.stuck[RECAL_DOWN].hi_y);
+    CHECK(worn.stuck[CAL_DOWN].lo_y >= 188 && worn.stuck[CAL_DOWN].lo_y <= 205 &&
+              worn.stuck[CAL_DOWN].hi_y >= 212 && worn.stuck[CAL_DOWN].hi_y <= 232,
+          "the band below is %d-%d", worn.stuck[CAL_DOWN].lo_y, worn.stuck[CAL_DOWN].hi_y);
 }
 
 static void a_let_go_counts_wherever_it_stays(void)
@@ -261,30 +261,30 @@ static void a_let_go_counts_wherever_it_stays(void)
     /* From below first: the stick never comes back near the middle, and it still counts. */
     rest_and_range();
     before = measure_releases_done(&m);
-    let_go(RECAL_DOWN, &x, &y, SETTLE_TIMEOUT + SAMPLE_FRAMES + 20);
+    let_go(CAL_DOWN, &x, &y, SETTLE_TIMEOUT + SAMPLE_FRAMES + 20);
     CHECK(measure_releases_done(&m) == before + 1, "a let-go from below was not counted");
-    CHECK(m.releases == 1 && !m.release[0].came_back && m.release[0].dir == RECAL_DOWN,
+    CHECK(m.releases == 1 && !m.release[0].came_back && m.release[0].dir == CAL_DOWN,
           "it was kept as %d let-goes, came back %d, from %d", m.releases, m.release[0].came_back, m.release[0].dir);
     /* Sitting where it stays, wiggling, does not count as another push. */
     for (i = 0; i < 300; i++) {
         int rx, ry;
-        resting(RECAL_DOWN, x, y, &rx, &ry);
+        resting(CAL_DOWN, x, y, &rx, &ry);
         feed(rx, ry);
     }
     CHECK(m.releases == 1 && m.phase == REL_WAIT_PUSH, "wiggling where it stayed counted: %d let-goes", m.releases);
 
     /* A stick that never keeps still after the let-go is counted after the wait. */
-    let_go(RECAL_UP, &x, &y, 0);
+    let_go(CAL_UP, &x, &y, 0);
     for (i = 0; i < SETTLE_TIMEOUT + SAMPLE_FRAMES + 10; i++)
         feed(REST_X + rnd(-20, 20), REST_Y + 30 + rnd(-20, 20));
-    CHECK(m.releases == 2 && m.release[1].dir == RECAL_UP, "a restless let-go was not counted (%d)", m.releases);
+    CHECK(m.releases == 2 && m.release[1].dir == CAL_UP, "a restless let-go was not counted (%d)", m.releases);
 
     /* A push a little off the way asked for counts as that way. */
-    CHECK(measure_wanted(&m) == RECAL_UP_RIGHT, "after up, %d is asked for", measure_wanted(&m));
+    CHECK(measure_wanted(&m) == CAL_UP_RIGHT, "after up, %d is asked for", measure_wanted(&m));
     x = REST_X;
     y = REST_Y;
-    let_go(RECAL_RIGHT, &x, &y, SETTLE_TIMEOUT + SAMPLE_FRAMES + 20);
-    CHECK(m.releases == 3 && m.release[2].dir == RECAL_UP_RIGHT, "a push to the right was kept as from %d",
+    let_go(CAL_RIGHT, &x, &y, SETTLE_TIMEOUT + SAMPLE_FRAMES + 20);
+    CHECK(m.releases == 3 && m.release[2].dir == CAL_UP_RIGHT, "a push to the right was kept as from %d",
           m.release[2].dir);
 
     /* Triangle leaves the step with what there is. */
@@ -294,7 +294,7 @@ static void a_let_go_counts_wherever_it_stays(void)
 
 static void a_stick_that_is_not_pushed_far_is_not_calibrated(void)
 {
-    recal_settings s, before;
+    cal_settings s, before;
     int i;
 
     measure_start(&m);
@@ -309,7 +309,7 @@ static void a_stick_that_is_not_pushed_far_is_not_calibrated(void)
     m.step = STEP_DONE;
     m.min_x = 120;
     m.max_x = 140;
-    recal_defaults(&s);
+    cal_defaults(&s);
     before = s;
     CHECK(measure_result(&m, &s) == 0, "a calibration from too small a range");
     CHECK(memcmp(&s, &before, sizeof(s)) == 0, "the settings were changed anyway");
@@ -317,22 +317,22 @@ static void a_stick_that_is_not_pushed_far_is_not_calibrated(void)
 
 static void the_let_go_step_can_be_left_out(void)
 {
-    recal_settings s;
+    cal_settings s;
 
     stick = REAL;
     rest_and_range();
     measure_skip_releases(&m);
-    recal_defaults(&s);
+    cal_defaults(&s);
     s.reach = 90;
     CHECK(measure_result(&m, &s) == 1, "no calibration without the let-go step");
-    CHECK(s.deadzone == 2 * RECAL_DEFAULT_MARGIN, "without let-goes the margin is %d %%", s.deadzone);
+    CHECK(s.deadzone == 2 * CAL_DEFAULT_MARGIN, "without let-goes the margin is %d %%", s.deadzone);
     CHECK(s.reach == 90 && s.strength == 100, "the tuning was not kept");
 }
 
 /* ---- what games get ------------------------------------------------------------------------- */
 
-static recal_map map;
-static recal_state st;
+static cal_map map;
+static cal_state st;
 static unsigned int now;
 static int ox, oy, dead;
 
@@ -341,15 +341,15 @@ static void apply(int x, int y)
 {
     unsigned char cx = (unsigned char)clampi(x, 0, 255), cy = (unsigned char)clampi(y, 0, 255);
 
-    recal_apply(&map, &st, &cx, &cy, ++now, &dead);
+    cal_apply(&map, &st, &cx, &cy, ++now, &dead);
     ox = cx;
     oy = cy;
 }
 
 static void begin(void)
 {
-    recal_prepare(&map, &worn);
-    recal_reset(&st);
+    cal_prepare(&map, &worn);
+    cal_reset(&st);
 }
 
 static double out_radius(void)
@@ -358,7 +358,7 @@ static double out_radius(void)
 }
 
 /* Pushed to the edge in direction d from rest, and let go: counts the readings after the
-   landing that did not come out as let go (from the RECAL_RELEASE_READINGS-th on: a let-go
+   landing that did not come out as let go (from the CAL_RELEASE_READINGS-th on: a let-go
    may take that long to land, as the spring's own travel does). */
 static int let_go_in_game(int d, int frames, int *lx, int *ly)
 {
@@ -374,7 +374,7 @@ static int let_go_in_game(int d, int frames, int *lx, int *ly)
     for (i = 0; i < frames; i++) {
         resting(d, *lx, *ly, &x, &y);
         apply(x, y);
-        if (i >= RECAL_RELEASE_READINGS - 1 && (ox != 128 || oy != 128))
+        if (i >= CAL_RELEASE_READINGS - 1 && (ox != 128 || oy != 128))
             wrong++;
     }
     return wrong;
@@ -387,17 +387,17 @@ static void let_goes_read_as_let_go(const char *name, int times)
 
     begin();
     for (k = 0; k < times; k++)
-        for (d = 0; d < RECAL_DIRS; d++) {
+        for (d = 0; d < CAL_DIRS; d++) {
             wrong = let_go_in_game(d, k == 0 ? 300 : 60, &lx, &ly);
-            CHECK(wrong == 0, "%s: let go from %s to %d,%d, %d readings were not centred", name, RECAL_DIR_WORDS[d],
+            CHECK(wrong == 0, "%s: let go from %s to %d,%d, %d readings were not centred", name, CAL_DIR_WORDS[d],
                   lx, ly, wrong);
             if (stick[d].set)
-                CHECK(st.stuck >= 0, "%s: let go from %s to %d,%d was not seen as let go", name, RECAL_DIR_WORDS[d],
+                CHECK(st.stuck >= 0, "%s: let go from %s to %d,%d was not seen as let go", name, CAL_DIR_WORDS[d],
                       lx, ly);
             /* A nudge back to rest ends it. */
             apply(REST_X + (lx - REST_X) / 3, REST_Y + (ly - REST_Y) / 3);
             apply(REST_X, REST_Y);
-            CHECK(st.stuck < 0, "%s: a nudge after a let-go from %s did not end it", name, RECAL_DIR_WORDS[d]);
+            CHECK(st.stuck < 0, "%s: a nudge after a let-go from %s did not end it", name, CAL_DIR_WORDS[d]);
         }
 }
 
@@ -406,7 +406,7 @@ static void slow_moves_come_through(const char *name)
 {
     int d, i, k, wrong;
 
-    for (d = 0; d < RECAL_DIRS; d++) {
+    for (d = 0; d < CAL_DIRS; d++) {
         int ex, ey, last = -1, out_of_zone = 0;
 
         /* From rest out to the edge over two seconds: once out of the rest area, never centred
@@ -423,7 +423,7 @@ static void slow_moves_come_through(const char *name)
             last = (int)out_radius();
         }
         CHECK(wrong == 0 && last >= 125, "%s: slowly out %s went wrong %d times, ended %d from the middle", name,
-              RECAL_DIR_WORDS[d], wrong, last);
+              CAL_DIR_WORDS[d], wrong, last);
 
         /* And back from the edge to rest over two seconds: centred only in the rest area. */
         wrong = 0;
@@ -433,7 +433,7 @@ static void slow_moves_come_through(const char *name)
             if (dead && i < 100)
                 wrong++;
         }
-        CHECK(wrong == 0, "%s: slowly back from %s read as centred %d times", name, RECAL_DIR_WORDS[d], wrong);
+        CHECK(wrong == 0, "%s: slowly back from %s read as centred %d times", name, CAL_DIR_WORDS[d], wrong);
 
         /* Back from the edge over a sixth of a second (10 readings) to 70 % that way, held. */
         begin();
@@ -447,7 +447,7 @@ static void slow_moves_come_through(const char *name)
             wrong += dead;
         }
         CHECK(wrong == 0, "%s: eased back from %s and held at 70 %%, read as let go %d times", name,
-              RECAL_DIR_WORDS[d], wrong);
+              CAL_DIR_WORDS[d], wrong);
 
         /* A tilt of 70 % that way, reached over two thirds of a second and held. */
         begin();
@@ -459,7 +459,7 @@ static void slow_moves_come_through(const char *name)
             if (dead || out_radius() < 70)
                 wrong++;
         }
-        CHECK(wrong == 0, "%s: a held tilt of 70 %% %s was lost %d times", name, RECAL_DIR_WORDS[d], wrong);
+        CHECK(wrong == 0, "%s: a held tilt of 70 %% %s was lost %d times", name, CAL_DIR_WORDS[d], wrong);
     }
 
     /* Round and round at 50 %, 70 % and 85 % of the way out, through every band, slowly: never
@@ -486,7 +486,7 @@ static void slow_moves_come_through(const char *name)
     }
 
     /* Round the edge, then slowly in from each side: the same. */
-    for (d = 0; d < RECAL_DIRS; d++) {
+    for (d = 0; d < CAL_DIRS; d++) {
         int ex, ey;
         begin();
         for (i = 0; i <= 120; i++) {
@@ -499,23 +499,23 @@ static void slow_moves_come_through(const char *name)
             apply(ex + (REST_X - ex) * i / 120, ey + (REST_Y - ey) * i / 120);
             wrong += dead;
         }
-        CHECK(wrong == 0, "%s: round the edge and slowly in from %s, centred %d times", name, RECAL_DIR_WORDS[d], wrong);
+        CHECK(wrong == 0, "%s: round the edge and slowly in from %s, centred %d times", name, CAL_DIR_WORDS[d], wrong);
     }
 
     /* Full tilt every way is full tilt. */
-    for (d = 0; d < RECAL_DIRS; d++) {
+    for (d = 0; d < CAL_DIRS; d++) {
         int ex, ey;
         begin();
         edge_of(d, &ex, &ey);
         for (i = 1; i <= 30; i++)
             apply(REST_X + (ex - REST_X) * i / 30, REST_Y + (ey - REST_Y) * i / 30);
-        CHECK(out_radius() >= 125, "%s: full %s reads %d,%d", name, RECAL_DIR_WORDS[d], ox, oy);
-        if (d == RECAL_RIGHT || d == RECAL_LEFT)
-            CHECK(ox == (d == RECAL_RIGHT ? 255 : 0) && abs(oy - 128) <= 1, "%s: full %s reads %d,%d", name,
-                  RECAL_DIR_WORDS[d], ox, oy);
-        if (d == RECAL_DOWN || d == RECAL_UP)
-            CHECK(oy == (d == RECAL_DOWN ? 255 : 0) && abs(ox - 128) <= 1, "%s: full %s reads %d,%d", name,
-                  RECAL_DIR_WORDS[d], ox, oy);
+        CHECK(out_radius() >= 125, "%s: full %s reads %d,%d", name, CAL_DIR_WORDS[d], ox, oy);
+        if (d == CAL_RIGHT || d == CAL_LEFT)
+            CHECK(ox == (d == CAL_RIGHT ? 255 : 0) && abs(oy - 128) <= 1, "%s: full %s reads %d,%d", name,
+                  CAL_DIR_WORDS[d], ox, oy);
+        if (d == CAL_DOWN || d == CAL_UP)
+            CHECK(oy == (d == CAL_DOWN ? 255 : 0) && abs(ox - 128) <= 1, "%s: full %s reads %d,%d", name,
+                  CAL_DIR_WORDS[d], ox, oy);
     }
 }
 
@@ -559,11 +559,11 @@ static void the_real_stick_in_games(void)
 
     /* Pushing on down from where it stays is seen at once; so is a clear move to the side. */
     begin();
-    let_go_in_game(RECAL_DOWN, 30, &lx, &ly);
+    let_go_in_game(CAL_DOWN, 30, &lx, &ly);
     apply(130, GATE_HI_Y);
     CHECK(!dead && oy == 255, "pushed down from where it stays read %d", oy);
     begin();
-    let_go_in_game(RECAL_DOWN, 30, &lx, &ly);
+    let_go_in_game(CAL_DOWN, 30, &lx, &ly);
     apply(lx + 40, ly);
     CHECK(!dead && ox > 160, "a move to the side from where it stays read %d,%d", ox, oy);
 
@@ -579,7 +579,7 @@ static void the_real_stick_in_games(void)
     /* With the let-go detection off, the stick is passed on as it is (here: three quarters). */
     worn.release = 0;
     begin();
-    let_go_in_game(RECAL_DOWN, 30, &lx, &ly);
+    let_go_in_game(CAL_DOWN, 30, &lx, &ly);
     apply(lx, ly);
     CHECK(!dead && oy > 128 + 60, "with the detection off a let-go from below read %d", oy);
     worn.release = 1;
@@ -602,18 +602,18 @@ static void neighbouring_bands_that_overlap(void)
     if (!calibrated("neighbours"))
         return;
     begin();
-    CHECK(map.traps == (1 << RECAL_DOWN | 1 << RECAL_DOWN_RIGHT | 1 << RECAL_DOWN_LEFT) &&
-              map.trap[RECAL_DOWN].hi_x >= map.trap[RECAL_DOWN_RIGHT].lo_x &&
-              map.trap[RECAL_DOWN].lo_x <= map.trap[RECAL_DOWN_LEFT].hi_x,
+    CHECK(map.traps == (1 << CAL_DOWN | 1 << CAL_DOWN_RIGHT | 1 << CAL_DOWN_LEFT) &&
+              map.trap[CAL_DOWN].hi_x >= map.trap[CAL_DOWN_RIGHT].lo_x &&
+              map.trap[CAL_DOWN].lo_x <= map.trap[CAL_DOWN_LEFT].hi_x,
           "the bands below, below-right and below-left do not overlap: %d-%d, %d-%d, %d-%d",
-          map.trap[RECAL_DOWN_LEFT].lo_x, map.trap[RECAL_DOWN_LEFT].hi_x, map.trap[RECAL_DOWN].lo_x,
-          map.trap[RECAL_DOWN].hi_x, map.trap[RECAL_DOWN_RIGHT].lo_x, map.trap[RECAL_DOWN_RIGHT].hi_x);
+          map.trap[CAL_DOWN_LEFT].lo_x, map.trap[CAL_DOWN_LEFT].hi_x, map.trap[CAL_DOWN].lo_x,
+          map.trap[CAL_DOWN].hi_x, map.trap[CAL_DOWN_RIGHT].lo_x, map.trap[CAL_DOWN_RIGHT].hi_x);
     let_goes_read_as_let_go("neighbours", 10);
     slow_moves_come_through("neighbours");
 
     /* Let go from below-right, it wiggles over into the band below and back: still let go. */
     begin();
-    let_go_in_game(RECAL_DOWN_RIGHT, 30, &lx, &ly);
+    let_go_in_game(CAL_DOWN_RIGHT, 30, &lx, &ly);
     wrong = 0;
     for (i = 0; i < 60; i++) {
         apply(i % 2 ? 140 : 146, 205 + (i % 3) * 3);
@@ -624,7 +624,7 @@ static void neighbouring_bands_that_overlap(void)
     /* Pushed from where it stays below over to the far side of the band below-right, slowly: it
        leaves the let-go there and comes through. */
     begin();
-    let_go_in_game(RECAL_DOWN, 30, &lx, &ly);
+    let_go_in_game(CAL_DOWN, 30, &lx, &ly);
     for (i = 1; i <= 40; i++)
         apply(lx + (175 - lx) * i / 40, ly + (215 - ly) * i / 40);
     CHECK(!dead && ox > 150, "pushed from below over to 175, 215 read %d,%d", ox, oy);
@@ -637,7 +637,7 @@ static void the_edge_of_the_rest_area_does_not_flicker(void)
     begin();
     /* A stick sitting just at the dead zone's edge below the rest point, wiggling by 2. */
     for (edge_y = REST_Y; edge_y < REST_Y + 60; edge_y++) {
-        recal_correct(&map, REST_X, edge_y, &x, &y, &d);
+        cal_correct(&map, REST_X, edge_y, &x, &y, &d);
         if (!d)
             break;
     }

@@ -1,4 +1,4 @@
-# PSP-Recalibrate plugin: what every module exports, and nothing else.
+# PSP-Calibrate plugin: what every module exports, and nothing else.
 PSP_BEGIN_EXPORTS
 
 PSP_EXPORT_START(syslib, 0, 0x8000)

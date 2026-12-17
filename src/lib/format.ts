@@ -19,11 +19,18 @@ export function headline(status: Status, canInstall: boolean): Headline {
       text: 'Put the plugin and the calibration app on the PSP. Nothing else on it is changed.',
     }
   }
+  if (canInstall && status.earlier) {
+    return {
+      tone: 'warn',
+      title: 'Ready to update',
+      text: 'The PSP has PSP-Recalibrate, as PSP-Calibrate was called before. Update it; the calibration is kept, and so is where the plugin is switched on.',
+    }
+  }
   if (canInstall && (status.plugin === 'different' || status.app === 'different' || status.app === 'missing')) {
     return {
       tone: 'warn',
       title: 'Ready to update',
-      text: 'The PSP has another version of PSP-Recalibrate. Install this one; the calibration is kept.',
+      text: 'The PSP has another version of PSP-Calibrate. Install this one; the calibration is kept.',
     }
   }
   if (!status.games) {
@@ -37,7 +44,7 @@ export function headline(status: Status, canInstall: boolean): Headline {
     return {
       tone: 'warn',
       title: 'Waiting for a calibration',
-      text: 'Start PSP-Recalibrate on the PSP (Game, Memory Stick) and choose Calibrate. Until then the stick is left as it is.',
+      text: 'Start PSP-Calibrate on the PSP (Game, Memory Stick) and choose Calibrate. Until then the stick is left as it is.',
     }
   }
   if (status.settings.state === 'bad') {

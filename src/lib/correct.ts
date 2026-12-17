@@ -1,4 +1,4 @@
-// The plugin's correction (psp/common/recal_core.c: recal_prepare and recal_correct), the same
+// The plugin's correction (psp/common/cal_core.c: cal_prepare and cal_correct), the same
 // to the last step, for showing what games will get. correct.test.ts checks it against the
 // readings the C code itself worked out (psp/tests/vectors.txt). The let-go detection and the
 // smoothing are left out: they depend on the readings before.
@@ -47,7 +47,7 @@ const UP_RIGHT = 7
 
 const div = (a: number, b: number) => Math.trunc(a / b)
 
-/** Whether the plugin would take these values (recal_valid, for the part used here). */
+/** Whether the plugin would take these values (cal_valid, for the part used here). */
 export function valid(m: Measured): boolean {
   const centred = (c: number) => c >= 32 && c <= 223
   return (

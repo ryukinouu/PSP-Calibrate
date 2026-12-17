@@ -1,5 +1,5 @@
 // What the window knows and what it can do: the memory sticks, the one being shown and how
-// PSP-Recalibrate is set up on it. The pages read `app` and call these.
+// PSP-Calibrate is set up on it. The pages read `app` and call these.
 
 import * as api from './api.ts'
 import type { Page, Place, Status, Stick, Style, Tuning } from './types.ts'
@@ -117,7 +117,7 @@ const chosenStyle = () => (app.status?.styleUnsure ? app.style : null)
 export const install = (home: boolean) =>
   change(
     (root) => api.install(root, home, chosenStyle()),
-    'Installed. Start PSP-Recalibrate on the PSP to calibrate the stick.',
+    'Installed. Start PSP-Calibrate on the PSP to calibrate the stick.',
   )
 
 export const setPlace = (place: Place, on: boolean) =>
@@ -143,7 +143,7 @@ export async function turnOff() {
 
 export async function remove() {
   const ok = await confirm({
-    title: 'Remove PSP-Recalibrate from the PSP?',
+    title: 'Remove PSP-Calibrate from the PSP?',
     body: 'The plugin, its calibration and the calibration app are deleted, and its lines are taken out of the plugin list. Each file is copied to this computer first.',
     confirm: 'Remove',
     danger: true,

@@ -8,8 +8,8 @@
 #include "measure.h"
 
 /* The order the let-go step asks for the directions in: round from the top, clockwise. */
-static const int ORDER[RECAL_DIRS] = {
-    RECAL_UP, RECAL_UP_RIGHT, RECAL_RIGHT, RECAL_DOWN_RIGHT, RECAL_DOWN, RECAL_DOWN_LEFT, RECAL_LEFT, RECAL_UP_LEFT,
+static const int ORDER[CAL_DIRS] = {
+    CAL_UP, CAL_UP_RIGHT, CAL_RIGHT, CAL_DOWN_RIGHT, CAL_DOWN, CAL_DOWN_LEFT, CAL_LEFT, CAL_UP_LEFT,
 };
 
 void measure_start(measure *m)
@@ -140,7 +140,7 @@ static int direction(float nx, float ny)
     float a = atan2f(ny, nx);
     int d = (int)floorf(a / 0.78539816f + 0.5f);
 
-    return (d % RECAL_DIRS + RECAL_DIRS) % RECAL_DIRS;
+    return (d % CAL_DIRS + CAL_DIRS) % CAL_DIRS;
 }
 
 static int near_deep(const measure *m, int x, int y)
@@ -171,7 +171,7 @@ int measure_releases_done(const measure *m)
 {
     int d, n = 0;
 
-    for (d = 0; d < RECAL_DIRS; d++)
+    for (d = 0; d < CAL_DIRS; d++)
         n += m->per_dir[d] < needed(m, d) ? m->per_dir[d] : needed(m, d);
     return n;
 }
@@ -180,7 +180,7 @@ int measure_releases_needed(const measure *m)
 {
     int d, n = 0;
 
-    for (d = 0; d < RECAL_DIRS; d++)
+    for (d = 0; d < CAL_DIRS; d++)
         n += needed(m, d);
     return n;
 }
@@ -190,7 +190,7 @@ int measure_wanted(const measure *m)
     int round, i;
 
     for (round = 1; round <= RELEASES_STUCK; round++)
-        for (i = 0; i < RECAL_DIRS; i++) {
+        for (i = 0; i < CAL_DIRS; i++) {
             int d = ORDER[i];
             if (m->per_dir[d] < round && round <= needed(m, d))
                 return d;
@@ -205,7 +205,7 @@ static void keep_release(measure *m)
     int d = m->deep_dir, w = measure_wanted(m);
 
     /* A push a little off the way asked for (the next direction round) counts as that way. */
-    if (w >= 0 && ((d - w + RECAL_DIRS) % RECAL_DIRS == 1 || (w - d + RECAL_DIRS) % RECAL_DIRS == 1))
+    if (w >= 0 && ((d - w + CAL_DIRS) % CAL_DIRS == 1 || (w - d + CAL_DIRS) % CAL_DIRS == 1))
         d = w;
     m->phase = REL_WAIT_PUSH;
     if (m->per_dir[d] >= RELEASES_STUCK || m->releases >= RELEASES_MAX)
@@ -369,14 +369,14 @@ static void reach_point(const measure *m, float *zone, int x, int y)
     if (need <= 0)
         return;
     if (nx >= 0)
-        diag = ny >= 0 ? RECAL_DOWN_RIGHT : RECAL_UP_RIGHT;
+        diag = ny >= 0 ? CAL_DOWN_RIGHT : CAL_UP_RIGHT;
     else
-        diag = ny >= 0 ? RECAL_DOWN_LEFT : RECAL_UP_LEFT;
+        diag = ny >= 0 ? CAL_DOWN_LEFT : CAL_UP_LEFT;
     if (ax >= ay) {
-        axis = nx >= 0 ? RECAL_RIGHT : RECAL_LEFT;
+        axis = nx >= 0 ? CAL_RIGHT : CAL_LEFT;
         t = ay / ax;
     } else {
-        axis = ny >= 0 ? RECAL_DOWN : RECAL_UP;
+        axis = ny >= 0 ? CAL_DOWN : CAL_UP;
         t = ax / ay;
     }
     have = zone[axis] + (zone[diag] - zone[axis]) * t;
@@ -397,10 +397,10 @@ static void reach_box(const measure *m, float *zone, int lo_x, int hi_x, int lo_
     reach_point(m, zone, hi_x, hi_y);
 }
 
-int measure_result(const measure *m, recal_settings *out)
+int measure_result(const measure *m, cal_settings *out)
 {
-    recal_settings s = *out;
-    float zone[RECAL_DIRS];
+    cal_settings s = *out;
+    float zone[CAL_DIRS];
     int i, d, jx, jy;
 
     s.format = 2;
@@ -414,14 +414,14 @@ int measure_result(const measure *m, recal_settings *out)
     jx = (m->rest_hi_x - m->rest_lo_x + 1) / 2;
     jy = (m->rest_hi_y - m->rest_lo_y + 1) / 2;
     s.jitter = jx > jy ? jx : jy;
-    if (s.jitter > RECAL_JITTER_MAX)
-        s.jitter = RECAL_JITTER_MAX;
-    for (d = 0; d < RECAL_DIRS; d++) {
+    if (s.jitter > CAL_JITTER_MAX)
+        s.jitter = CAL_JITTER_MAX;
+    for (d = 0; d < CAL_DIRS; d++) {
         s.zone[d] = 0;
         s.stuck[d].set = 0;
         zone[d] = 0;
     }
-    if (!recal_valid(&s))
+    if (!cal_valid(&s))
         return 0;
 
     /* The rest area: where the stick rested in step 1, and where it came back to after the
@@ -430,16 +430,16 @@ int measure_result(const measure *m, recal_settings *out)
     for (i = 0; i < m->releases; i++)
         if (m->release[i].came_back)
             reach_box(m, zone, m->release[i].lo_x, m->release[i].hi_x, m->release[i].lo_y, m->release[i].hi_y);
-    for (d = 0; d < RECAL_DIRS; d++) {
+    for (d = 0; d < CAL_DIRS; d++) {
         int pc = (int)ceilf(zone[d] * 100 - 0.001f);
-        s.zone[d] = pc < 0 ? 0 : pc > RECAL_ZONE_MAX ? RECAL_ZONE_MAX : pc;
+        s.zone[d] = pc < 0 ? 0 : pc > CAL_ZONE_MAX ? CAL_ZONE_MAX : pc;
     }
 
     /* The bands: for each side, everywhere the stick stayed after the let-goes that did not
        come back. */
     for (i = 0; i < m->releases; i++) {
         const measure_release *r = &m->release[i];
-        recal_band *b = &s.stuck[r->dir];
+        cal_band *b = &s.stuck[r->dir];
         if (r->came_back)
             continue;
         if (!b->set) {
@@ -455,15 +455,15 @@ int measure_result(const measure *m, recal_settings *out)
             b->hi_y = r->hi_y > b->hi_y ? r->hi_y : b->hi_y;
         }
     }
-    for (d = 0; d < RECAL_DIRS; d++) {
-        recal_band *b = &s.stuck[d];
+    for (d = 0; d < CAL_DIRS; d++) {
+        cal_band *b = &s.stuck[d];
         if (b->set && s.center_x >= b->lo_x && s.center_x <= b->hi_x && s.center_y >= b->lo_y && s.center_y <= b->hi_y)
             b->set = 0;
     }
 
     /* A margin beyond the rest area; more of one when not every side was measured. */
-    s.deadzone = measure_wanted(m) < 0 ? RECAL_DEFAULT_MARGIN : 2 * RECAL_DEFAULT_MARGIN;
-    if (!recal_valid(&s))
+    s.deadzone = measure_wanted(m) < 0 ? CAL_DEFAULT_MARGIN : 2 * CAL_DEFAULT_MARGIN;
+    if (!cal_valid(&s))
         return 0;
     *out = s;
     return 1;

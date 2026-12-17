@@ -1,6 +1,6 @@
 // Builds the app for Linux or macOS and puts it in out/ under the name it is released as:
-//   Linux: out/PSP-Recalibrate-linux-x86_64.AppImage
-//   macOS: out/PSP-Recalibrate-macos.zip, PSP-Recalibrate.app for Apple silicon and Intel in one,
+//   Linux: out/PSP-Calibrate-linux-x86_64.AppImage
+//   macOS: out/PSP-Calibrate-macos.zip, PSP-Calibrate.app for Apple silicon and Intel in one,
 //          zipped with ditto (which keeps what a Mac app needs)
 // Windows has `npm run exe`. What is built for each system is set in src-tauri/tauri.linux.conf.json
 // and tauri.macos.conf.json; the build's folder is cargo's target directory, so cargo is asked
@@ -31,14 +31,14 @@ if (process.platform === 'linux') {
   })
   const image = readdirSync(bundle).find((name) => name.endsWith('.AppImage'))
   if (!image) throw new Error(`No AppImage was made in ${bundle}.`)
-  const file = join(out, 'PSP-Recalibrate-linux-x86_64.AppImage')
+  const file = join(out, 'PSP-Calibrate-linux-x86_64.AppImage')
   copyFileSync(join(bundle, image), file)
   report(file)
 } else if (process.platform === 'darwin') {
   const target = 'universal-apple-darwin'
   run('npx', ['tauri', 'build', '--target', target])
-  const app = join(metadata.target_directory, target, 'release', 'bundle', 'macos', 'PSP-Recalibrate.app')
-  const file = join(out, 'PSP-Recalibrate-macos.zip')
+  const app = join(metadata.target_directory, target, 'release', 'bundle', 'macos', 'PSP-Calibrate.app')
+  const file = join(out, 'PSP-Calibrate-macos.zip')
   rmSync(file, { force: true })
   run('ditto', ['-c', '-k', '--keepParent', app, file])
   report(file)

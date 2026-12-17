@@ -5,7 +5,7 @@ The code in this repository is free software under the GNU General Public Licens
 not cover the names and pictures that tell people a program is the real thing:
 
 - the name **Raven Suite** and the raven logo;
-- the names of its apps (PSP-Projector, PSP-Journal, PSP-Connect, PSP-Manager, PSP-Recalibrate
+- the names of its apps (PSP-Projector, PSP-Journal, PSP-Connect, PSP-Manager, PSP-Calibrate
   and PSP-Controller) and their icons.
 
 As additional terms under sections 7(c) and 7(e) of the GPL: no rights to use these names, logo

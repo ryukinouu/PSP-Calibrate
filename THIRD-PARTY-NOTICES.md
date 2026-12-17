@@ -1,6 +1,6 @@
 # Third-party notices
 
-PSP-Recalibrate is licensed under GPL-3.0-or-later (see [LICENSE](LICENSE)). It also contains, or is
+PSP-Calibrate is licensed under GPL-3.0-or-later (see [LICENSE](LICENSE)). It also contains, or is
 built with, the work of others under their own licences, listed here.
 
 ## Reader Sans (Atkinson Hyperlegible Next)

@@ -8,7 +8,7 @@ the Raven Suite hub:
                           bottom left
 
 Both on the suite's ink, lit from the top left in the app's colour as its card in the hub is.
-The same file is in each Raven Suite app that has a PSP part (PSP-Journal, PSP-Recalibrate and
+The same file is in each Raven Suite app that has a PSP part (PSP-Journal, PSP-Calibrate and
 PSP-Controller), so that they look alike; tools/make_icon.py, beside it, draws the tile. The
 text is set in Reader Sans (Atkinson Hyperlegible Next), which each of them has.
 
@@ -30,7 +30,7 @@ import make_icon  # noqa: E402
 # The app's name on the PSP (as at the top of the app itself), and a line about it.
 TEXTS = {
     "read": ("Journal", "Stories from the Archive, offline."),
-    "calibrate": ("Recalibrate", "A drifting stick, corrected in every game."),
+    "calibrate": ("Calibrate", "A drifting stick, corrected in every game."),
     "control": ("Controller", "Play PC games with your PSP."),
 }
 
@@ -112,7 +112,7 @@ class Art:
         self.symbol(img, left=78, top=-6, side=84, weight=4.2, opacity=0.30)
         self.place_tile(img, 30, (11, 10))
         draw = ImageDraw.Draw(img)
-        # One size for every app's name, the size at which the longest, Recalibrate, fits
+        # One size for every app's name, the size at which the longest fits
         size = 20
         while max(self.font(True, size).getlength(name) for name, _ in TEXTS.values()) > 144 - 2 * 11:
             size -= 1

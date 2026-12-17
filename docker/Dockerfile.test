@@ -1,5 +1,5 @@
 # The PSP toolchain plus a compiler for this computer, so the tests of the shared C code
 # (psp/tests) run in the same image the PSP parts are built in. Build it once:
-#   docker build -t psp-recalibrate-test -f docker/Dockerfile.test docker
+#   docker build -t psp-calibrate-test -f docker/Dockerfile.test docker
 FROM pspdev/pspdev:latest
 RUN apk add --no-cache gcc musl-dev

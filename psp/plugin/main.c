@@ -1,5 +1,5 @@
 /*
- * PSP-Recalibrate: corrects the analog stick in every game, for a stick that drifts.
+ * PSP-Calibrate: corrects the analog stick in every game, for a stick that drifts.
  *
  * How: the plugin puts itself in the place of the firmware's stick reading functions (the
  * Peek and Read functions of the sceCtrl library, Positive and Negative) for programs, so each
@@ -7,7 +7,7 @@
  * corrects the stick in what that gave back: the rest point measured on this PSP becomes the
  * centre, a dead zone around it (as large each way as the stick needs) reads as centred, a
  * stick let go from a side where it stays off reads as let go, and the stick still reaches
- * full tilt (see ../common/recal_core.h). Buttons and the time of each reading are never changed. The settings
+ * full tilt (see ../common/cal_core.h). Buttons and the time of each reading are never changed. The settings
  * come from settings.txt beside the plugin, written by the calibration app on the PSP.
  *
  * Rules, in order of importance:
@@ -20,17 +20,17 @@
  *      memory taken, nothing written to the memory stick, ever.
  *
  * Kernel code (the firmware's PSP_MODULE_KERNEL), loaded by the custom firmware for games and
- * homebrew: in ARK-4's SEPLUGINS/PLUGINS.TXT as `game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on`.
+ * homebrew: in ARK-4's SEPLUGINS/PLUGINS.TXT as `game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on`.
  */
 #include <pspkernel.h>
 #include <pspsdk.h>
 #include <pspctrl.h>
 #include <string.h>
 #include "sysctrl.h"
-#include "../common/recal_core.h"
-#include "../common/recal_link.h"
+#include "../common/cal_core.h"
+#include "../common/cal_link.h"
 
-PSP_MODULE_INFO("PSPRecalibrate", PSP_MODULE_KERNEL, 0, 2);
+PSP_MODULE_INFO("PSPCalibrate", PSP_MODULE_KERNEL, 0, 3);
 
 /* The user-mode library sceCtrl of the module sceController_Service. Its numbers have stayed
    the same in every firmware (only the kernel's libraries had theirs changed). */
@@ -42,9 +42,15 @@ PSP_MODULE_INFO("PSPRecalibrate", PSP_MODULE_KERNEL, 0, 2);
 #define NID_READ_POSITIVE   0x1F803938  /* sceCtrlReadBufferPositive */
 #define NID_READ_NEGATIVE   0x60B81F86  /* sceCtrlReadBufferNegative */
 
-/* Where the settings are when the plugin is not told where it is. */
-#define SETTINGS_MS "ms0:/SEPLUGINS/recalibrate/settings.txt"
-#define SETTINGS_EF "ef0:/SEPLUGINS/recalibrate/settings.txt"
+/* Where the settings are when the plugin is not told where it is, or has none beside it: its
+   own folder, then the folder it had while it was called PSP-Recalibrate (versions before
+   0.3.0), so a calibration made then is still used. */
+static const char *const SETTINGS_PLACES[] = {
+    "ms0:/SEPLUGINS/calibrate/settings.txt",
+    "ef0:/SEPLUGINS/calibrate/settings.txt",
+    "ms0:/SEPLUGINS/recalibrate/settings.txt",
+    "ef0:/SEPLUGINS/recalibrate/settings.txt",
+};
 
 /* Held as the game starts: the plugin stays out of the way for that game. (ARK-4 keeps START
    for "no plugins at all" and SELECT for "no settings"; R and L at power-on are its own too,
@@ -62,22 +68,22 @@ PSP_MODULE_INFO("PSPRecalibrate", PSP_MODULE_KERNEL, 0, 2);
 #define USER_LOW  0x08800000u
 #define USER_HIGH 0x0A000000u
 
-typedef char pad_is_16_bytes[sizeof(recal_pad) == 16 ? 1 : -1];
+typedef char pad_is_16_bytes[sizeof(cal_pad) == 16 ? 1 : -1];
 
 static int (*real_set_mode)(int mode);
-static int (*real_peek_positive)(recal_pad *pad, int count);
-static int (*real_peek_negative)(recal_pad *pad, int count);
-static int (*real_read_positive)(recal_pad *pad, int count);
-static int (*real_read_negative)(recal_pad *pad, int count);
+static int (*real_peek_positive)(cal_pad *pad, int count);
+static int (*real_peek_negative)(cal_pad *pad, int count);
+static int (*real_read_positive)(cal_pad *pad, int count);
+static int (*real_read_negative)(cal_pad *pad, int count);
 
-static recal_settings g_settings;
-static int g_settings_state = RECAL_MISSING;
+static cal_settings g_settings;
+static int g_settings_state = CAL_MISSING;
 
 /* The correction in use, switched in one store when the rest point is measured again, so a
    reading in another thread always sees a whole one. */
-static recal_map g_maps[2];
-static recal_map *volatile g_map = &g_maps[0];
-static recal_state g_state;
+static cal_map g_maps[2];
+static cal_map *volatile g_map = &g_maps[0];
+static cal_state g_state;
 
 /* The program running asked for the stick (analog sampling). The firmware gives a centred
    stick (128, 128) to a program that did not, and that must stay centred. Programs start in
@@ -95,24 +101,24 @@ static struct {
 
 static char g_text[2048];
 
-/* Reads one settings file: RECAL_OK, RECAL_MISSING or RECAL_BAD. */
+/* Reads one settings file: CAL_OK, CAL_MISSING or CAL_BAD. */
 static int read_settings(const char *path)
 {
     SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
     int n;
 
     if (fd < 0)
-        return RECAL_MISSING;
+        return CAL_MISSING;
     n = sceIoRead(fd, g_text, sizeof(g_text));
     sceIoClose(fd);
     /* A settings file is under a kilobyte; anything as big as the buffer is not one. */
     if (n <= 0 || n >= (int)sizeof(g_text))
-        return RECAL_BAD;
-    return recal_parse(g_text, n, &g_settings, NULL);
+        return CAL_BAD;
+    return cal_parse(g_text, n, &g_settings, NULL);
 }
 
 /* settings.txt beside the plugin, from the path the custom firmware started it with
-   ("ms0:/SEPLUGINS/recalibrate/recalibrate.prx"). 0 if the argument is not such a path. */
+   ("ms0:/SEPLUGINS/calibrate/calibrate.prx"). 0 if the argument is not such a path. */
 static int beside_plugin(SceSize args, const char *argp, char *out, int size)
 {
     int i, colon = -1, slash = -1;
@@ -135,70 +141,73 @@ static int beside_plugin(SceSize args, const char *argp, char *out, int size)
 static void load_settings(SceSize args, void *argp)
 {
     static char path[272];
+    unsigned int i;
 
     if (beside_plugin(args, (const char *)argp, path, sizeof(path))) {
         g_settings_state = read_settings(path);
-        if (g_settings_state != RECAL_MISSING)
+        if (g_settings_state != CAL_MISSING)
             return;
     }
-    g_settings_state = read_settings(SETTINGS_MS);
-    if (g_settings_state == RECAL_MISSING)
-        g_settings_state = read_settings(SETTINGS_EF);
+    for (i = 0; i < sizeof(SETTINGS_PLACES) / sizeof(SETTINGS_PLACES[0]); i++) {
+        g_settings_state = read_settings(SETTINGS_PLACES[i]);
+        if (g_settings_state != CAL_MISSING)
+            return;
+    }
 }
 
 /* ---- the hooks ------------------------------------------------------------------------------ */
 
-/* Whether the calibration app marked this reading (see recal_link.h). */
-static int asked(const recal_pad *pad)
+/* Whether the calibration app marked this reading (see cal_link.h). */
+static int asked(const cal_pad *pad)
 {
     u32 at = (u32)pad;
 
     if ((at & 3) != 0 || at < USER_LOW || at > USER_HIGH - sizeof(*pad))
         return 0;
-    return pad->reserved[0] == RECAL_ASK_0 && pad->reserved[1] == RECAL_ASK_1 &&
-           pad->reserved[2] == RECAL_ASK_2 && pad->reserved[3] == RECAL_ASK_3;
+    return pad->reserved[0] == CAL_ASK_0 && pad->reserved[1] == CAL_ASK_1 &&
+           pad->reserved[2] == CAL_ASK_2 && pad->reserved[3] == CAL_ASK_3;
 }
 
-static void answer(recal_pad *pad)
+static void answer(cal_pad *pad)
 {
     int state = (g_settings_state & 3) << 4;
 
     if (g_map->active)
-        state |= RECAL_ST_ACTIVE;
+        state |= CAL_ST_ACTIVE;
     if (g_recentered)
-        state |= RECAL_ST_RECENTERED;
-    if (g_settings_state == RECAL_OK && g_settings.recenter)
-        state |= RECAL_ST_COMBO;
+        state |= CAL_ST_RECENTERED;
+    if (g_settings_state == CAL_OK && g_settings.recenter)
+        state |= CAL_ST_COMBO;
     if (g_analog)
-        state |= RECAL_ST_ANALOG;
-    pad->reserved[0] = RECAL_ANSWER_0;
-    pad->reserved[1] = RECAL_ANSWER_1;
-    pad->reserved[2] = RECAL_PLUGIN_VERSION;
+        state |= CAL_ST_ANALOG;
+    pad->reserved[0] = CAL_ANSWER_0;
+    pad->reserved[1] = CAL_ANSWER_1;
+    pad->reserved[2] = CAL_PLUGIN_VERSION;
     pad->reserved[3] = (unsigned char)state;
 }
 
 /* A new rest point, if it fits the range measured when the stick was calibrated. */
 static void recenter(int x, int y)
 {
-    static recal_settings s;    /* not on the game's small kernel stack */
-    recal_map *next = g_map == &g_maps[0] ? &g_maps[1] : &g_maps[0];
+    static cal_settings s;    /* not on the game's small kernel stack */
+    cal_map *next = g_map == &g_maps[0] ? &g_maps[1] : &g_maps[0];
     int d;
 
     /* Not where the stick stays after a let-go, or near it: that is not where it rests. */
-    for (d = 0; d < RECAL_DIRS; d++) {
-        const recal_trap *t = &g_map->trap[d];
+    for (d = 0; d < CAL_DIRS; d++) {
+        const cal_trap *t = &g_map->trap[d];
         if (((g_map->traps >> d) & 1) && x >= t->out_lo_x && x <= t->out_hi_x && y >= t->out_lo_y && y <= t->out_hi_y)
             return;
     }
     s = g_settings;
     s.center_x = x;
     s.center_y = y;
-    if (!recal_valid(&s))
+    if (!cal_valid(&s))
         return;
-    recal_prepare(next, &s);
+    cal_prepare(next, &s);
     g_settings = s;
     g_map = next;
-    recal_reset(&g_state);
+    cal_reset(&g_state);
     g_recentered = 1;
 }
 
@@ -247,9 +256,9 @@ static void watch_recenter(u32 buttons, int x, int y)
 }
 
 /* After the firmware filled in n readings: the correction, or the answer to the app. */
-static void after(recal_pad *pad, int n, int negative, int ask)
+static void after(cal_pad *pad, int n, int negative, int ask)
 {
-    recal_map *m;
+    cal_map *m;
     int i;
 
     if (ask) {
@@ -265,7 +274,7 @@ static void after(recal_pad *pad, int n, int negative, int ask)
         m = g_map;
     }
     for (i = 0; i < n; i++)
-        recal_apply(m, &g_state, &pad[i].x, &pad[i].y, pad[i].time, NULL);
+        cal_apply(m, &g_state, &pad[i].x, &pad[i].y, pad[i].time, NULL);
 }
 
 /*
@@ -273,7 +282,7 @@ static void after(recal_pad *pad, int n, int negative, int ask)
  * firmware's function called from them checks the game's buffer exactly as it would have.
  * Only what it filled in (n readings, n <= count) is touched afterwards.
  */
-static int hook_peek_positive(recal_pad *pad, int count)
+static int hook_peek_positive(cal_pad *pad, int count)
 {
     int ask = asked(pad), n = real_peek_positive(pad, count);
 
@@ -281,7 +290,7 @@ static int hook_peek_positive(recal_pad *pad, int count)
     return n;
 }
 
-static int hook_peek_negative(recal_pad *pad, int count)
+static int hook_peek_negative(cal_pad *pad, int count)
 {
     int n = real_peek_negative(pad, count);
 
@@ -289,7 +298,7 @@ static int hook_peek_negative(recal_pad *pad, int count)
     return n;
 }
 
-static int hook_read_positive(recal_pad *pad, int count)
+static int hook_read_positive(cal_pad *pad, int count)
 {
     int n = real_read_positive(pad, count);
 
@@ -297,7 +306,7 @@ static int hook_read_positive(recal_pad *pad, int count)
     return n;
 }
 
-static int hook_read_negative(recal_pad *pad, int count)
+static int hook_read_negative(cal_pad *pad, int count)
 {
     int n = real_read_negative(pad, count);
 
@@ -348,7 +357,7 @@ static int find_functions(u32 *addr)
 /* The skip button, read straight from the firmware's function (kernel to kernel). */
 static int skip_held(void)
 {
-    recal_pad pad;
+    cal_pad pad;
     u32 k1 = pspSdkSetK1(0);
     int n = real_peek_positive(&pad, 1);
 
@@ -368,9 +377,9 @@ int module_start(SceSize args, void *argp)
      * custom firmware goes on starting the game.
      */
     load_settings(args, argp);
-    recal_prepare(&g_maps[0], g_settings_state == RECAL_OK ? &g_settings : NULL);
+    cal_prepare(&g_maps[0], g_settings_state == CAL_OK ? &g_settings : NULL);
     g_map = &g_maps[0];
-    recal_reset(&g_state);
+    cal_reset(&g_state);
 
     if (find_functions(addr) < 0 || skip_held())
         return 0;

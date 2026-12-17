@@ -9,8 +9,8 @@
  * state. Without the plugin the firmware leaves the bytes as zeros, so the app knows it is not
  * running. Games never put the mark there, so for them nothing changes.
  */
-#ifndef RECAL_LINK_H
-#define RECAL_LINK_H
+#ifndef CAL_LINK_H
+#define CAL_LINK_H
 
 /* One reading as the firmware fills it in (the PSPSDK's SceCtrlData, 16 bytes). */
 typedef struct {
@@ -19,23 +19,23 @@ typedef struct {
     unsigned char x, y;
     unsigned char rx, ry;       /* a second stick, where there is one (PS Vita, PSP Go + DS3) */
     unsigned char reserved[4];  /* the link */
-} recal_pad;
+} cal_pad;
 
-#define RECAL_ASK_0 'R'
-#define RECAL_ASK_1 'C'
-#define RECAL_ASK_2 'A'
-#define RECAL_ASK_3 'L'
-#define RECAL_ANSWER_0 'r'
-#define RECAL_ANSWER_1 'c'
+#define CAL_ASK_0 'R'
+#define CAL_ASK_1 'C'
+#define CAL_ASK_2 'A'
+#define CAL_ASK_3 'L'
+#define CAL_ANSWER_0 'r'
+#define CAL_ANSWER_1 'c'
 
 /* The plugin's version in the answer: major in the high four bits, minor in the low. */
-#define RECAL_PLUGIN_VERSION 0x02
+#define CAL_PLUGIN_VERSION 0x02
 
 /* The plugin's state in the answer. */
-#define RECAL_ST_ACTIVE      0x01   /* it is correcting the stick */
-#define RECAL_ST_RECENTERED  0x02   /* the rest point was measured again in this session */
-#define RECAL_ST_COMBO       0x04   /* the re-centre combination is on */
-#define RECAL_ST_ANALOG      0x08   /* the program running asked for the stick */
-#define RECAL_ST_SETTINGS(s) (((s) >> 4) & 3)   /* RECAL_OK, RECAL_MISSING or RECAL_BAD */
+#define CAL_ST_ACTIVE      0x01   /* it is correcting the stick */
+#define CAL_ST_RECENTERED  0x02   /* the rest point was measured again in this session */
+#define CAL_ST_COMBO       0x04   /* the re-centre combination is on */
+#define CAL_ST_ANALOG      0x08   /* the program running asked for the stick */
+#define CAL_ST_SETTINGS(s) (((s) >> 4) & 3)   /* CAL_OK, CAL_MISSING or CAL_BAD */
 
 #endif

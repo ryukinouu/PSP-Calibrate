@@ -19,10 +19,10 @@
  * let-goes stayed well off gets a band where the plugin reads the stick as let go after it is
  * let go from that side.
  */
-#ifndef RECAL_MEASURE_H
-#define RECAL_MEASURE_H
+#ifndef CAL_MEASURE_H
+#define CAL_MEASURE_H
 
-#include "../common/recal_core.h"
+#include "../common/cal_core.h"
 
 #define MEASURE_SECTORS 16
 
@@ -74,8 +74,8 @@ typedef struct {
     int s_n, s_sx, s_sy, s_lo_x, s_hi_x, s_lo_y, s_hi_y;
     int releases;
     measure_release release[RELEASES_MAX];
-    unsigned char per_dir[RECAL_DIRS];
-    unsigned char per_dir_off[RECAL_DIRS];     /* of them, the ones where it stayed off */
+    unsigned char per_dir[CAL_DIRS];
+    unsigned char per_dir_off[CAL_DIRS];     /* of them, the ones where it stayed off */
 } measure;
 
 void measure_start(measure *m);
@@ -92,7 +92,7 @@ int measure_progress(const measure *m);
 int measure_sectors_reached(const measure *m);
 /* The sector (0..15, clockwise from the right) a reading is in, or -1 when it is not at the edge. */
 int measure_sector(const measure *m, int x, int y);
-/* The direction to push next in the let-go step (RECAL_RIGHT ...), or -1 when all are done. */
+/* The direction to push next in the let-go step (CAL_RIGHT ...), or -1 when all are done. */
 int measure_wanted(const measure *m);
 /* Let-goes counted so far, and how many are asked for: RELEASES_EACH from each direction,
    RELEASES_STUCK from one where the stick stayed off. */
@@ -104,6 +104,6 @@ int measure_releases_needed(const measure *m);
  * zone set to the margin beyond the rest area). Returns 1, or 0 if the stick did not reach far
  * enough to be calibrated (s is not changed then).
  */
-int measure_result(const measure *m, recal_settings *s);
+int measure_result(const measure *m, cal_settings *s);
 
 #endif

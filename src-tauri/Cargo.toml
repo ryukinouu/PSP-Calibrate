@@ -1,15 +1,15 @@
 [package]
-name = "psp-recalibrate"
-version = "0.2.4"
+name = "psp-calibrate"
+version = "0.3.0"
 license = "GPL-3.0-or-later"
-description = "PSP-Recalibrate: fixes a drifting analog stick on the PSP"
+description = "PSP-Calibrate: fixes a drifting analog stick on the PSP"
 authors = ["Mahir Hassan"]
 edition = "2021"
 rust-version = "1.93"
 publish = false
 
 [lib]
-name = "psp_recalibrate_lib"
+name = "psp_calibrate_lib"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

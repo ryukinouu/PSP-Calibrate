@@ -4,8 +4,8 @@
  * of a function to another one. ARK-4 (and PRO and ME before it) export them; they are
  * imported by the stubs in sysctrl.S.
  */
-#ifndef RECAL_SYSCTRL_H
-#define RECAL_SYSCTRL_H
+#ifndef CAL_SYSCTRL_H
+#define CAL_SYSCTRL_H
 
 #include <psptypes.h>
 

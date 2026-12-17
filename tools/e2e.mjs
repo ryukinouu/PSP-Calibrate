@@ -1,5 +1,5 @@
 // Tries the built program from end to end, without a PSP: makes a stand-in memory stick with
-// ARK-4 and two other plugins on it, starts out/PSP-Recalibrate.exe on it with its window off the
+// ARK-4 and two other plugins on it, starts out/PSP-Calibrate.exe on it with its window off the
 // screen, and works it through WebView2's debugging port the way a person would: installs,
 // calibrates (the calibration app's part is played by writing the file it writes), adjusts,
 // switches, and removes, checking the stick's files after each step.
@@ -12,12 +12,12 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const exe = join(root, 'out', 'PSP-Recalibrate.exe')
+const exe = join(root, 'out', 'PSP-Calibrate.exe')
 const shots = join(root, 'out', 'e2e')
 const PORT = 9351
 
 if (!existsSync(exe)) {
-  console.error('out/PSP-Recalibrate.exe is not there. Build it first: npm run exe')
+  console.error('out/PSP-Calibrate.exe is not there. Build it first: npm run exe')
   process.exit(1)
 }
 
@@ -46,9 +46,9 @@ put('ISO/Lumen Drift.iso', Buffer.alloc(9000, 4))
 
 const GOLDEN = readFileSync(join(root, 'psp', 'tests', 'golden-settings.txt'), 'utf8')
 const GOLDEN_V1 = readFileSync(join(root, 'psp', 'tests', 'golden-settings-v1.txt'), 'utf8')
-const PLUGIN = readFileSync(join(root, 'out', 'psp', 'recalibrate.prx'))
+const PLUGIN = readFileSync(join(root, 'out', 'psp', 'calibrate.prx'))
 const APP = readFileSync(join(root, 'out', 'psp', 'EBOOT.PBP'))
-const OUR_LINE = 'game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on\r\n'
+const OUR_LINE = 'game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on\r\n'
 
 // ---- the checks -------------------------------------------------------------------------------
 
@@ -78,7 +78,7 @@ async function open() {
   const child = (running = spawn(exe, ['--stick', stick, '--offscreen'], {
     env: {
       ...process.env,
-      PSP_RECALIBRATE_DATA: data,
+      PSP_CALIBRATE_DATA: data,
       WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
     },
@@ -183,7 +183,7 @@ async function open() {
 try {
   const page = await open()
 
-  console.log('\nA PSP without PSP-Recalibrate')
+  console.log('\nA PSP without PSP-Calibrate')
   await page.until(`t.hero() === 'Not installed'`, 'the overview')
   same('the sidebar shows the stick and the news', await page.run(`t.texts('.side .device .name, .side .news')`), ['PSP stand-in', 'Not installed'])
   same('nothing is there yet', await page.run(`t.texts('.rows .pill')`), ['Not on the PSP', 'Not on the PSP', 'Not yet'])
@@ -193,14 +193,14 @@ try {
   console.log('\nInstalling')
   await page.run(`t.click('.hero .btn-primary', 'Install on the PSP')`)
   await page.until(`t.hero() === 'Waiting for a calibration'`, 'the install')
-  check('the plugin is the one built', Buffer.compare(readFileSync(on('SEPLUGINS/recalibrate/recalibrate.prx')), PLUGIN) === 0)
-  check('the calibration app is the one built', Buffer.compare(readFileSync(on('PSP/GAME/Recalibrate/EBOOT.PBP')), APP) === 0)
+  check('the plugin is the one built', Buffer.compare(readFileSync(on('SEPLUGINS/calibrate/calibrate.prx')), PLUGIN) === 0)
+  check('the calibration app is the one built', Buffer.compare(readFileSync(on('PSP/GAME/Calibrate/EBOOT.PBP')), APP) === 0)
   same('the plugin list gets one line, and keeps the others as they were', text('SEPLUGINS/PLUGINS.TXT'), LIST + OUR_LINE)
   same('the list as it was is copied to the computer first', readFileSync(join(backup(' install'), 'SEPLUGINS', 'PLUGINS.TXT'), 'latin1'), LIST)
   same('only the list was there to be copied', files(backup(' install')), ['SEPLUGINS/PLUGINS.TXT'])
   same('on the PSP now', await page.run(`t.texts('.rows .pill')`), ['Installed', 'Installed', 'Not yet'])
   same('switched on for games, not the home screen', await page.run(`[...document.querySelectorAll('.switch')].map((s) => s.getAttribute('aria-checked'))`), ['true', 'false'])
-  check('it says what to do next', (await page.run(`t.toasts()`)).some((m) => m.startsWith('Installed. Start PSP-Recalibrate on the PSP')))
+  check('it says what to do next', (await page.run(`t.toasts()`)).some((m) => m.startsWith('Installed. Start PSP-Calibrate on the PSP')))
   await page.shot('2-installed')
 
   await page.go('Stick')
@@ -208,7 +208,7 @@ try {
   same('the stick page waits for a calibration', await page.run(`t.texts('.empty strong')[0]`), 'Not calibrated yet')
 
   console.log('\nCalibrated on the PSP (its settings file written as the calibration app writes it)')
-  put('SEPLUGINS/recalibrate/settings.txt', GOLDEN)
+  put('SEPLUGINS/calibrate/settings.txt', GOLDEN)
   await page.go('Overview')
   await page.run(`t.click('.page-head .btn', 'Read again')`)
   await page.until(`t.hero() === 'Fixing the stick'`, 'the calibration to be read')
@@ -254,11 +254,11 @@ try {
     .replace('smoothing = 1', 'smoothing = 2')
     .replace('release = on', 'release = off')
     .replace('recenter = on', 'recenter = off')
-  same('the settings file has the new values and the same measurement', text('SEPLUGINS/recalibrate/settings.txt'), want)
-  same('the settings as they were are copied first', readFileSync(join(backup(' settings'), 'SEPLUGINS', 'recalibrate', 'settings.txt'), 'utf8'), GOLDEN)
+  same('the settings file has the new values and the same measurement', text('SEPLUGINS/calibrate/settings.txt'), want)
+  same('the settings as they were are copied first', readFileSync(join(backup(' settings'), 'SEPLUGINS', 'calibrate', 'settings.txt'), 'utf8'), GOLDEN)
 
   console.log('\nA calibration made by version 0.1.0')
-  put('SEPLUGINS/recalibrate/settings.txt', GOLDEN_V1)
+  put('SEPLUGINS/calibrate/settings.txt', GOLDEN_V1)
   await page.go('Overview')
   await page.run(`t.click('.page-head .btn', 'Read again')`)
   await page.until(`t.texts('.rows .row .what')[2].includes('131, 120')`, 'the older calibration to be read')
@@ -270,10 +270,10 @@ try {
   check('no let-go switch for it', await page.run(`!document.querySelector('.switch[aria-label="Let-go detection"]')`))
   await page.run(`t.slide('Dead zone', 12)`)
   await page.run(`t.click('.page-head .btn-primary', 'Save to the PSP')`)
-  for (let i = 0; i < 100 && !String(text('SEPLUGINS/recalibrate/settings.txt')).includes('deadzone = 12'); i++) await sleep(100)
+  for (let i = 0; i < 100 && !String(text('SEPLUGINS/calibrate/settings.txt')).includes('deadzone = 12'); i++) await sleep(100)
   await page.until(`document.querySelector('.page-head .btn-primary').disabled`, 'the save')
-  same('it is saved in its own format, which 0.1.0 reads too', text('SEPLUGINS/recalibrate/settings.txt'), GOLDEN_V1.replace('deadzone = 9', 'deadzone = 12'))
-  put('SEPLUGINS/recalibrate/settings.txt', GOLDEN)
+  same('it is saved in its own format, which 0.1.0 reads too', text('SEPLUGINS/calibrate/settings.txt'), GOLDEN_V1.replace('deadzone = 9', 'deadzone = 12'))
+  put('SEPLUGINS/calibrate/settings.txt', GOLDEN)
 
   console.log('\nWhere it runs')
   await page.go('Overview')
@@ -283,17 +283,17 @@ try {
   await page.shot('6-home-screen')
   await page.run(`t.click('.switch[aria-label="The home screen"]')`)
   await page.until(`document.querySelector('.switch[aria-label="The home screen"]').getAttribute('aria-checked') === 'false'`, 'the home screen to be off')
-  same('switched off, not taken out', text('SEPLUGINS/PLUGINS.TXT'), LIST + OUR_LINE + 'vsh, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, off\r\n')
+  same('switched off, not taken out', text('SEPLUGINS/PLUGINS.TXT'), LIST + OUR_LINE + 'vsh, ms0:/SEPLUGINS/calibrate/calibrate.prx, off\r\n')
 
   await page.run(`t.click('.rows .btn', 'Switch off')`)
   await page.confirm()
   await page.until(`t.hero() === 'Switched off'`, 'the plugin to be off')
-  same('every line of it is off, the others are not', text('SEPLUGINS/PLUGINS.TXT'), LIST + OUR_LINE.replace(', on', ', off') + 'vsh, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, off\r\n')
+  same('every line of it is off, the others are not', text('SEPLUGINS/PLUGINS.TXT'), LIST + OUR_LINE.replace(', on', ', off') + 'vsh, ms0:/SEPLUGINS/calibrate/calibrate.prx, off\r\n')
   await page.run(`t.click('.hero .btn-primary', 'Switch on')`)
   await page.until(`t.hero() === 'Fixing the stick'`, 'the plugin to be on again')
 
   console.log('\nA damaged settings file')
-  put('SEPLUGINS/recalibrate/settings.txt', 'format = 1\ncenter_x = 300\n')
+  put('SEPLUGINS/calibrate/settings.txt', 'format = 1\ncenter_x = 300\n')
   await page.run(`t.click('.page-head .btn', 'Read again')`)
   await page.until(`t.hero() === 'Settings damaged'`, 'the damage to be seen')
   await page.shot('7-damaged')
@@ -306,13 +306,13 @@ try {
   await page.confirm()
   await page.until(`t.hero() === 'Not installed'`, 'the removal')
   same('the plugin list is as it was', text('SEPLUGINS/PLUGINS.TXT'), LIST)
-  check('the plugin folder and the app are gone', !existsSync(on('SEPLUGINS/recalibrate')) && !existsSync(on('PSP/GAME/Recalibrate')))
+  check('the plugin folder and the app are gone', !existsSync(on('SEPLUGINS/calibrate')) && !existsSync(on('PSP/GAME/Calibrate')))
   check('the other plugins and the game are still there', ['SEPLUGINS/cwcheat/cwcheat.prx', 'SEPLUGINS/cxmb/cxmb.prx', 'ISO/Lumen Drift.iso', 'PSP/GAME/ARK_Loader/EBOOT.PBP'].every((rel) => existsSync(on(rel))))
   same('each removed file is copied to the computer first', files(backup(' remove')).sort(), [
-    'PSP/GAME/Recalibrate/EBOOT.PBP',
+    'PSP/GAME/Calibrate/EBOOT.PBP',
     'SEPLUGINS/PLUGINS.TXT',
-    'SEPLUGINS/recalibrate/recalibrate.prx',
-    'SEPLUGINS/recalibrate/settings.txt',
+    'SEPLUGINS/calibrate/calibrate.prx',
+    'SEPLUGINS/calibrate/settings.txt',
   ])
   await page.shot('8-removed')
 

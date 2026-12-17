@@ -24,14 +24,14 @@
 #include <math.h>
 
 #include "input.h"
-#include "../common/recal_core.h"
-#include "../common/recal_link.h"
+#include "../common/cal_core.h"
+#include "../common/cal_link.h"
 
 #define DPAD (PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT)
 
 enum { OP_NONE, OP_WAIT, OP_GLIDE, OP_CIRCLE, OP_HOLD, OP_TAP };
 
-static recal_pad g_pad __attribute__((aligned(16)));
+static cal_pad g_pad __attribute__((aligned(16)));
 static unsigned int g_prev;
 static int g_repeat;
 
@@ -149,14 +149,14 @@ static void next_line(void)
         s.left = 1;
     } else if (strcmp(word, "plugin") == 0 && sscanf(line, "%*s %31s", arg) == 1) {
         s.plugin = strcmp(arg, "off") != 0;
-        s.plugin_state = RECAL_ST_ANALOG;
+        s.plugin_state = CAL_ST_ANALOG;
         if (strcmp(arg, "on") == 0)
-            s.plugin_state |= RECAL_ST_ACTIVE | RECAL_ST_COMBO | (RECAL_OK << 4);
+            s.plugin_state |= CAL_ST_ACTIVE | CAL_ST_COMBO | (CAL_OK << 4);
         else if (strcmp(arg, "nosettings") == 0)
-            s.plugin_state |= RECAL_MISSING << 4;
+            s.plugin_state |= CAL_MISSING << 4;
         else if (strcmp(arg, "bad") == 0 || strcmp(arg, "old") == 0)
-            s.plugin_state |= RECAL_BAD << 4;
-        s.plugin_version = strcmp(arg, "old") == 0 ? 0x01 : RECAL_PLUGIN_VERSION;
+            s.plugin_state |= CAL_BAD << 4;
+        s.plugin_version = strcmp(arg, "old") == 0 ? 0x01 : CAL_PLUGIN_VERSION;
     } else if (strcmp(word, "quit") == 0) {
         s.quit = 1;
     }
@@ -230,10 +230,10 @@ static void poll_pad(input_state *in)
     unsigned int buttons;
 
     memset(&g_pad, 0, sizeof(g_pad));
-    g_pad.reserved[0] = RECAL_ASK_0;
-    g_pad.reserved[1] = RECAL_ASK_1;
-    g_pad.reserved[2] = RECAL_ASK_2;
-    g_pad.reserved[3] = RECAL_ASK_3;
+    g_pad.reserved[0] = CAL_ASK_0;
+    g_pad.reserved[1] = CAL_ASK_1;
+    g_pad.reserved[2] = CAL_ASK_2;
+    g_pad.reserved[3] = CAL_ASK_3;
     if (sceCtrlPeekBufferPositive((SceCtrlData *)&g_pad, 1) <= 0) {
         g_pad.x = g_pad.y = 128;
         g_pad.buttons = 0;
@@ -252,7 +252,7 @@ static void poll_pad(input_state *in)
         g_repeat = 0;
     }
     g_prev = buttons;
-    in->plugin = g_pad.reserved[0] == RECAL_ANSWER_0 && g_pad.reserved[1] == RECAL_ANSWER_1;
+    in->plugin = g_pad.reserved[0] == CAL_ANSWER_0 && g_pad.reserved[1] == CAL_ANSWER_1;
     in->plugin_version = in->plugin ? g_pad.reserved[2] : 0;
     in->plugin_state = in->plugin ? g_pad.reserved[3] : 0;
 }

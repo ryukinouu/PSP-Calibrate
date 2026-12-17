@@ -2,13 +2,17 @@
 //! lines in them go. Other lines are never changed.
 //!
 //! ARK-4 has one list, `SEPLUGINS/PLUGINS.TXT`, with lines such as
-//! `game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on`: where the plugin runs, the plugin,
+//! `game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on`: where the plugin runs, the plugin,
 //! and a switch. (It also reads one in its save folder, `PSP/SAVEDATA/ARK_01234/PLUGINS.TXT`.)
 //! PRO, ME and LME have one list for each place a plugin can run, `seplugins/game.txt`,
-//! `vsh.txt` and `pops.txt`, with lines such as `ms0:/seplugins/recalibrate/recalibrate.prx 1`.
+//! `vsh.txt` and `pops.txt`, with lines such as `ms0:/seplugins/calibrate/calibrate.prx 1`.
 //!
 //! A list is changed one line at a time; every other byte of it stays as it was (the same rules
 //! as PSP-Manager's, so the two apps leave a list alike).
+//!
+//! Before version 0.3.0 this was PSP-Recalibrate, and its plugin `recalibrate/recalibrate.prx`.
+//! Lines naming that file are this plugin's too: they are shown and switched as they are, and
+//! an install points them at the plugin's new place (`adopt_earlier`).
 
 use std::path::Path;
 
@@ -18,9 +22,12 @@ use crate::changes::Changes;
 use crate::stick;
 
 /// The plugin's file name; a line naming a file of this name anywhere is this plugin's.
-pub const PLUGIN_FILE: &str = "recalibrate.prx";
+pub const PLUGIN_FILE: &str = "calibrate.prx";
 /// Its folder inside the plugins folder.
-pub const PLUGIN_FOLDER: &str = "recalibrate";
+pub const PLUGIN_FOLDER: &str = "calibrate";
+/// The two as they were called before version 0.3.0.
+pub const EARLIER_PLUGIN_FILE: &str = "recalibrate.prx";
+pub const EARLIER_PLUGIN_FOLDER: &str = "recalibrate";
 
 /// Which kind of list a custom firmware reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,9 +244,95 @@ fn without_lines(text: &str, indexes: &[usize]) -> String {
     text.split('\n').enumerate().filter(|(i, _)| !indexes.contains(i)).map(|(_, line)| line).collect::<Vec<_>>().join("\n")
 }
 
-/// Whether a list's path names this plugin: a file called recalibrate.prx, in any capitals.
+/// The file a list's path names.
+fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path).trim()
+}
+
+/// Whether a list's path names this plugin: a file called calibrate.prx, or recalibrate.prx as
+/// it was called before, in any capitals.
 pub fn is_ours(path: &str) -> bool {
-    path.rsplit(['/', '\\']).next().is_some_and(|name| name.trim().eq_ignore_ascii_case(PLUGIN_FILE))
+    file_name(path).eq_ignore_ascii_case(PLUGIN_FILE) || is_earlier(path)
+}
+
+/// Whether a list's path names the plugin as it was called before version 0.3.0.
+pub fn is_earlier(path: &str) -> bool {
+    file_name(path).eq_ignore_ascii_case(EARLIER_PLUGIN_FILE)
+}
+
+/// `text` with the plugin named at line `index` replaced by `path` (as `as_text` reads it), and
+/// nothing else changed.
+fn with_path(text: &str, kind: ListKind, index: usize, path: &str) -> String {
+    let space_or_mark = |c: &char| c.is_whitespace() || "\u{ef}\u{bb}\u{bf}".contains(*c);
+    let mut out: Vec<String> = Vec::new();
+    for (i, raw) in text.split('\n').enumerate() {
+        let (body, end) = match raw.strip_suffix('\r') {
+            Some(body) => (body, "\r"),
+            None => (raw, ""),
+        };
+        let changed = (i == index).then(|| match kind {
+            ListKind::Ark => {
+                let parts: Vec<&str> = body.splitn(3, ',').collect();
+                let [runlevel, old, switch] = parts[..] else { return None };
+                let lead = &old[..old.len() - old.trim_start().len()];
+                let trail = &old[old.trim_end().len()..];
+                Some(format!("{runlevel},{lead}{path}{trail},{switch}{end}"))
+            }
+            ListKind::Classic(_) => {
+                let lead: String = body.chars().take_while(space_or_mark).collect();
+                let flag = match body.trim_end().rsplit_once(char::is_whitespace) {
+                    Some((_, flag @ ("0" | "1"))) => format!(" {flag}"),
+                    _ => String::new(),
+                };
+                Some(format!("{lead}{path}{flag}{end}"))
+            }
+        });
+        out.push(changed.flatten().unwrap_or_else(|| raw.to_string()));
+    }
+    out.join("\n")
+}
+
+/// Where a line that named the plugin at `old` names it now: the same folder with the new
+/// names, so the device and the plugins folder stay as the line spelled them. A line that named
+/// it somewhere else gets `standard`, where an install puts it.
+fn moved(old: &str, standard: &str) -> String {
+    let tail = format!("/{EARLIER_PLUGIN_FOLDER}/{EARLIER_PLUGIN_FILE}");
+    let ends_so = old.len() >= tail.len()
+        && old.is_char_boundary(old.len() - tail.len())
+        && old[old.len() - tail.len()..].replace('\\', "/").eq_ignore_ascii_case(&tail);
+    if ends_so {
+        format!("{}/{PLUGIN_FOLDER}/{PLUGIN_FILE}", &old[..old.len() - tail.len()])
+    } else {
+        standard.to_string()
+    }
+}
+
+/// `text` with every line that names the plugin as it was called before pointing at it as it
+/// is called now: the runlevel and the switch stay. Where the list already has such a line
+/// for the same place, the earlier line goes, and its switch is kept if it was on.
+fn with_earlier_adopted(text: &str, kind: ListKind, standard: &str) -> String {
+    let lines = parse(text, kind);
+    let mut out = text.to_string();
+    let mut gone = Vec::new();
+    for line in lines.iter().filter(|line| is_earlier(&line.path)) {
+        let twin = lines
+            .iter()
+            .find(|other| !is_earlier(&other.path) && is_ours(&other.path) && (kind != ListKind::Ark || other.runlevel.eq_ignore_ascii_case(&line.runlevel)));
+        match twin {
+            Some(twin) => {
+                if line.enabled {
+                    out = with_switch(&out, kind, twin.index, true);
+                }
+                gone.push(line.index);
+            }
+            None => out = with_path(&out, kind, line.index, &moved(&line.path, standard)),
+        }
+    }
+    if gone.is_empty() {
+        out
+    } else {
+        without_lines(&out, &gone)
+    }
 }
 
 /// `text` with the plugin on for `runlevel`: its line for that runlevel switched on if there is
@@ -285,7 +378,7 @@ pub struct OurLine {
     /// The list the line is in (a path inside the stick) and the line's number in it (from 0).
     pub list: String,
     pub line: usize,
-    /// The plugin as the list names it, such as `ms0:/SEPLUGINS/recalibrate/recalibrate.prx`.
+    /// The plugin as the list names it, such as `ms0:/SEPLUGINS/calibrate/calibrate.prx`.
     pub path: String,
     pub runlevel: String,
     /// The runlevel in words.
@@ -343,7 +436,7 @@ pub fn set(changes: &mut Changes, style: Style, place: Place, on: bool) -> std::
     let root = changes.root().to_path_buf();
     if on {
         let list = list_for(&root, style, place);
-        let plugin = stick::join(&[&folder_name(&root), PLUGIN_FOLDER, PLUGIN_FILE]);
+        let plugin = stick::join(&[&folder_name(&root), in_use(&root).0, in_use(&root).1]);
         return edit(changes, &list, |text, kind| with_plugin(text, kind, place.runlevel(), &format!("{}/{plugin}", device_of(text, kind))));
     }
     for list in lists(&root) {
@@ -382,11 +475,49 @@ pub fn remove_all(changes: &mut Changes) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Where the plugin's own files go: the folder inside the plugins folder, as a path inside the
-/// stick.
-pub fn plugin_folder(root: &Path) -> String {
-    let rel = stick::join(&[&folder_name(root), PLUGIN_FOLDER]);
+/// Points every line that names the plugin as it was called before version 0.3.0 at the
+/// plugin as an install puts it on the stick.
+pub fn adopt_earlier(changes: &mut Changes) -> std::io::Result<()> {
+    let root = changes.root().to_path_buf();
+    let plugin = stick::join(&[&folder_name(&root), PLUGIN_FOLDER, PLUGIN_FILE]);
+    for list in lists(&root) {
+        edit(changes, &list, |text, kind| with_earlier_adopted(text, kind, &as_read(&format!("{}/{plugin}", device_of(text, kind)))))?;
+    }
+    Ok(())
+}
+
+/// A folder of the plugin's inside the plugins folder (`PLUGIN_FOLDER`, or the earlier one), as
+/// a path inside the stick.
+pub fn own_folder(root: &Path, name: &str) -> String {
+    let rel = stick::join(&[&folder_name(root), name]);
     stick::rel(root, &stick::find(root, &rel)).unwrap_or(rel)
+}
+
+/// Whether the stick has the plugin under its earlier name and not under this one. It is then
+/// used where it is (shown, switched, tuned) until an install moves it over.
+pub fn earlier_in_use(root: &Path) -> bool {
+    let has = |folder: &str, file: &str| stick::find(root, &stick::join(&[&folder_name(root), folder, file])).is_file();
+    !has(PLUGIN_FOLDER, PLUGIN_FILE) && has(EARLIER_PLUGIN_FOLDER, EARLIER_PLUGIN_FILE)
+}
+
+/// The plugin's folder and file name as this stick has them.
+fn in_use(root: &Path) -> (&'static str, &'static str) {
+    if earlier_in_use(root) {
+        (EARLIER_PLUGIN_FOLDER, EARLIER_PLUGIN_FILE)
+    } else {
+        (PLUGIN_FOLDER, PLUGIN_FILE)
+    }
+}
+
+/// The plugin's file name as this stick has it.
+pub fn plugin_file(root: &Path) -> &'static str {
+    in_use(root).1
+}
+
+/// Where the plugin's own files are: its folder inside the plugins folder, as a path inside
+/// the stick.
+pub fn plugin_folder(root: &Path) -> String {
+    own_folder(root, in_use(root).0)
 }
 
 #[cfg(test)]
@@ -403,18 +534,18 @@ mod tests {
 
     #[test]
     fn a_new_line_goes_at_the_end_and_others_stay_as_they_were() {
-        let added = with_plugin(ARK, ListKind::Ark, "game", "ms0:/SEPLUGINS/recalibrate/recalibrate.prx");
-        assert_eq!(added, format!("{ARK}game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on\r\n"));
+        let added = with_plugin(ARK, ListKind::Ark, "game", "ms0:/SEPLUGINS/calibrate/calibrate.prx");
+        assert_eq!(added, format!("{ARK}game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on\r\n"));
         // The line for the home screen is another line; the one for games is switched on again.
-        let both = with_plugin(&added, ListKind::Ark, "vsh", "ms0:/SEPLUGINS/recalibrate/recalibrate.prx");
-        assert!(both.ends_with("game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on\r\nvsh, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on\r\n"));
+        let both = with_plugin(&added, ListKind::Ark, "vsh", "ms0:/SEPLUGINS/calibrate/calibrate.prx");
+        assert!(both.ends_with("game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on\r\nvsh, ms0:/SEPLUGINS/calibrate/calibrate.prx, on\r\n"));
         let off = with_switch(&both, ListKind::Ark, 5, false);
-        assert_eq!(with_plugin(&off, ListKind::Ark, "GAME", "ms0:/x/RECALIBRATE.PRX"), both);
+        assert_eq!(with_plugin(&off, ListKind::Ark, "GAME", "ms0:/x/CALIBRATE.PRX"), both);
         // A list without a line break at its end, an empty one, a classic one.
-        assert_eq!(with_plugin("a, ms0:/x.prx, on", ListKind::Ark, "game", "ms0:/y/recalibrate.prx"), "a, ms0:/x.prx, on\ngame, ms0:/y/recalibrate.prx, on\n");
-        assert_eq!(with_plugin("", ListKind::Classic("game"), "game", "ms0:/seplugins/recalibrate/recalibrate.prx"), "ms0:/seplugins/recalibrate/recalibrate.prx 1\r\n");
-        assert_eq!(with_plugin("ms0:/seplugins/recalibrate/recalibrate.prx 0\n", ListKind::Classic("game"), "game", "ms0:/z"), "ms0:/seplugins/recalibrate/recalibrate.prx 1\n");
-        assert!(is_ours("ms0:\\SEPLUGINS\\Recalibrate.PRX") && is_ours("recalibrate.prx") && !is_ours("ms0:/SEPLUGINS/recalibrate/other.prx"));
+        assert_eq!(with_plugin("a, ms0:/x.prx, on", ListKind::Ark, "game", "ms0:/y/calibrate.prx"), "a, ms0:/x.prx, on\ngame, ms0:/y/calibrate.prx, on\n");
+        assert_eq!(with_plugin("", ListKind::Classic("game"), "game", "ms0:/seplugins/calibrate/calibrate.prx"), "ms0:/seplugins/calibrate/calibrate.prx 1\r\n");
+        assert_eq!(with_plugin("ms0:/seplugins/calibrate/calibrate.prx 0\n", ListKind::Classic("game"), "game", "ms0:/z"), "ms0:/seplugins/calibrate/calibrate.prx 1\n");
+        assert!(is_ours("ms0:\\SEPLUGINS\\Calibrate.PRX") && is_ours("calibrate.prx") && !is_ours("ms0:/SEPLUGINS/calibrate/other.prx"));
         assert_eq!(device_of("game, ef0:/seplugins/a.prx, on\n", ListKind::Ark), "ef0:");
     }
 
@@ -431,7 +562,7 @@ mod tests {
         let lines = ours(&root);
         assert_eq!(lines.len(), 2);
         assert_eq!((lines[0].runlevel.as_str(), lines[0].place.as_str(), lines[0].enabled), ("game", "Games and homebrew", true));
-        assert_eq!(lines[1].path, "ms0:/SEPLUGINS/recalibrate/recalibrate.prx");
+        assert_eq!(lines[1].path, "ms0:/SEPLUGINS/calibrate/calibrate.prx");
         assert!(runs(&lines, Place::Games) && runs(&lines, Place::Home));
 
         set(&mut c, Style::Ark, Place::Home, false).unwrap();
@@ -453,7 +584,7 @@ mod tests {
     #[test]
     fn a_line_for_everywhere_is_switched_off_for_either_place() {
         let root = stick("plugins-always");
-        put(&root, "SEPLUGINS/PLUGINS.TXT", b"always, ms0:/SEPLUGINS/recalibrate.prx, on\n");
+        put(&root, "SEPLUGINS/PLUGINS.TXT", b"always, ms0:/SEPLUGINS/calibrate.prx, on\n");
         let mut c = changes(&root);
         assert!(runs(&ours(&root), Place::Home));
         set(&mut c, Style::Ark, Place::Home, false).unwrap();
@@ -464,7 +595,7 @@ mod tests {
     #[test]
     fn a_list_in_another_encoding_is_written_back_as_it_was() {
         let root = stick("plugins-bytes");
-        let bytes = b"\x83v\x83\x89\x83O\r\ngame, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, off\r\n".to_vec();
+        let bytes = b"\x83v\x83\x89\x83O\r\ngame, ms0:/SEPLUGINS/calibrate/calibrate.prx, off\r\n".to_vec();
         let list = put(&root, "SEPLUGINS/PLUGINS.TXT", &bytes);
         set(&mut changes(&root), Style::Ark, Place::Games, true).unwrap();
         assert_eq!(std::fs::read(&list).unwrap(), [&bytes[..bytes.len() - 5], b"on\r\n"].concat());
@@ -481,18 +612,69 @@ mod tests {
         let mut c = changes(&root);
         set(&mut c, Style::Classic, Place::Games, true).unwrap();
         set(&mut c, Style::Classic, Place::Home, true).unwrap();
-        assert_eq!(std::fs::read_to_string(root.join("seplugins/game.txt")).unwrap(), "ms0:/seplugins/cwcheat.prx 1\nms0:/seplugins/recalibrate/recalibrate.prx 1\n");
-        assert_eq!(std::fs::read_to_string(root.join("seplugins/vsh.txt")).unwrap(), "ms0:/seplugins/recalibrate/recalibrate.prx 1\r\n");
-        assert_eq!(plugin_folder(&root), "seplugins/recalibrate");
+        assert_eq!(std::fs::read_to_string(root.join("seplugins/game.txt")).unwrap(), "ms0:/seplugins/cwcheat.prx 1\nms0:/seplugins/calibrate/calibrate.prx 1\n");
+        assert_eq!(std::fs::read_to_string(root.join("seplugins/vsh.txt")).unwrap(), "ms0:/seplugins/calibrate/calibrate.prx 1\r\n");
+        assert_eq!(plugin_folder(&root), "seplugins/calibrate");
         let lines = ours(&root);
         assert_eq!(lines.iter().map(|l| l.place.as_str()).collect::<Vec<_>>(), ["Home screen", "Games and homebrew"]);
         std::fs::remove_dir_all(root).unwrap();
 
         let root = stick("plugins-ark-save");
-        put(&root, "PSP/SAVEDATA/ARK_01234/PLUGINS.TXT", b"game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, 1\n");
+        put(&root, "PSP/SAVEDATA/ARK_01234/PLUGINS.TXT", b"game, ms0:/SEPLUGINS/calibrate/calibrate.prx, 1\n");
         assert_eq!(ours(&root)[0].list, "PSP/SAVEDATA/ARK_01234/PLUGINS.TXT");
         all_off(&mut changes(&root)).unwrap();
-        assert_eq!(std::fs::read_to_string(root.join("PSP/SAVEDATA/ARK_01234/PLUGINS.TXT")).unwrap(), "game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, off\n");
+        assert_eq!(std::fs::read_to_string(root.join("PSP/SAVEDATA/ARK_01234/PLUGINS.TXT")).unwrap(), "game, ms0:/SEPLUGINS/calibrate/calibrate.prx, off\n");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn lines_from_before_the_new_name_are_this_plugins_and_are_pointed_at_it() {
+        let old = "ms0:/SEPLUGINS/recalibrate/recalibrate.prx";
+        let new = "ms0:/SEPLUGINS/calibrate/calibrate.prx";
+        assert!(is_ours(old) && is_earlier(old) && is_ours(new) && !is_earlier(new));
+        assert!(is_earlier("ms0:\\seplugins\\RECALIBRATE.PRX") && !is_earlier("ms0:/SEPLUGINS/recalibrate/other.prx"));
+
+        // Each line keeps its place, its runlevel, its switch and its spacing; the others
+        // and the line endings stay as they were.
+        let list = format!("{ARK}game, {old}, off\r\nvsh,ef0:/seplugins/Recalibrate/RECALIBRATE.PRX ,on\r\n# end\r\n");
+        let want = format!("{ARK}game, {new}, off\r\nvsh,ef0:/seplugins/calibrate/calibrate.prx ,on\r\n# end\r\n");
+        assert_eq!(with_earlier_adopted(&list, ListKind::Ark, new), want);
+        assert_eq!(with_earlier_adopted(&want, ListKind::Ark, new), want, "nothing left to do the second time");
+
+        // A line that named the plugin somewhere else names it where an install puts it.
+        assert_eq!(with_earlier_adopted("always, ms0:/SEPLUGINS/recalibrate.prx, on\n", ListKind::Ark, new), format!("always, {new}, on\n"));
+
+        // With a line of the new name there already for the same place, the earlier one goes,
+        // and what it had switched on stays on; a line for another place is kept.
+        let both = format!("game, {new}, off\ngame, {old}, on\nvsh, {old}, off\n");
+        assert_eq!(with_earlier_adopted(&both, ListKind::Ark, new), format!("game, {new}, on\nvsh, {new}, off\n"));
+
+        // PRO and ME lists: a path and a flag.
+        let classic = "ms0:/seplugins/cwcheat.prx 1\r\nms0:/seplugins/recalibrate/recalibrate.prx 1\r\n";
+        assert_eq!(
+            with_earlier_adopted(classic, ListKind::Classic("game"), "ms0:/seplugins/calibrate/calibrate.prx"),
+            "ms0:/seplugins/cwcheat.prx 1\r\nms0:/seplugins/calibrate/calibrate.prx 1\r\n"
+        );
+        assert_eq!(with_earlier_adopted("ms0:/seplugins/recalibrate/recalibrate.prx 0", ListKind::Classic("vsh"), new), "ms0:/seplugins/calibrate/calibrate.prx 0");
+    }
+
+    #[test]
+    fn a_stick_with_only_the_earlier_plugin_is_used_where_it_is() {
+        let root = stick("plugins-earlier");
+        assert!(!earlier_in_use(&root));
+        assert_eq!((plugin_folder(&root).as_str(), plugin_file(&root)), ("SEPLUGINS/calibrate", "calibrate.prx"));
+        put(&root, "SEPLUGINS/recalibrate/recalibrate.prx", b"\x7fELF 0.2.4");
+        assert!(earlier_in_use(&root));
+        assert_eq!((plugin_folder(&root).as_str(), plugin_file(&root)), ("SEPLUGINS/recalibrate", "recalibrate.prx"));
+        // Switched on before it is updated, it gets a line that names the file that is there.
+        let mut c = changes(&root);
+        set(&mut c, Style::Ark, Place::Games, true).unwrap();
+        assert_eq!(std::fs::read_to_string(root.join("SEPLUGINS/PLUGINS.TXT")).unwrap(), "game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on\r\n");
+        // With the plugin under its own name there too, that one is used.
+        put(&root, "SEPLUGINS/calibrate/calibrate.prx", b"\x7fELF 0.3.0");
+        assert!(!earlier_in_use(&root));
+        adopt_earlier(&mut c).unwrap();
+        assert_eq!(std::fs::read_to_string(root.join("SEPLUGINS/PLUGINS.TXT")).unwrap(), "game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on\r\n");
         std::fs::remove_dir_all(root).unwrap();
     }
 

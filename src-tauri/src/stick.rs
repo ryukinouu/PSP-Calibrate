@@ -165,16 +165,16 @@ mod tests {
 
     #[test]
     fn paths_stay_inside_the_stick() {
-        let root = std::env::temp_dir().join("psp-recalibrate-test-no-such-stick");
-        assert_eq!(resolve(&root, "SEPLUGINS/recalibrate/settings.txt").unwrap(), under(&root, &["SEPLUGINS", "recalibrate", "settings.txt"]));
-        assert_eq!(resolve(&root, "PSP\\GAME\\Recalibrate").unwrap(), under(&root, &["PSP", "GAME", "Recalibrate"]));
+        let root = std::env::temp_dir().join("psp-calibrate-test-no-such-stick");
+        assert_eq!(resolve(&root, "SEPLUGINS/calibrate/settings.txt").unwrap(), under(&root, &["SEPLUGINS", "calibrate", "settings.txt"]));
+        assert_eq!(resolve(&root, "PSP\\GAME\\Calibrate").unwrap(), under(&root, &["PSP", "GAME", "Calibrate"]));
         assert_eq!(resolve(&root, "").unwrap(), root);
         for bad in ["..", "SEPLUGINS/../../etc", "C:/Windows", "PSP/./GAME", "a?.txt", "a\u{1}.txt"] {
             assert!(resolve(&root, bad).is_err(), "{bad}");
         }
         assert_eq!(rel(&root, &under(&root, &["PSP", "GAME"])).as_deref(), Some("PSP/GAME"));
         assert_eq!(rel(&root, &root.with_file_name("elsewhere")), None);
-        assert_eq!(join(&["SEPLUGINS\\", "recalibrate", "settings.txt"]), "SEPLUGINS/recalibrate/settings.txt");
+        assert_eq!(join(&["SEPLUGINS\\", "calibrate", "settings.txt"]), "SEPLUGINS/calibrate/settings.txt");
     }
 
     #[test]
@@ -186,9 +186,9 @@ mod tests {
         assert_eq!(std::fs::read(find(&root, "SEPLUGINS/PLUGINS.TXT")).unwrap(), b"list");
         assert_eq!(std::fs::read(resolve(&root, "SEPlugins/Plugins.txt").unwrap()).unwrap(), b"list");
         // What is not there keeps the PSP's spelling, below the folders that are there.
-        let new = rel(&root, &find(&root, "SEPLUGINS/recalibrate/settings.txt")).unwrap();
-        assert!(new.eq_ignore_ascii_case("SEPLUGINS/recalibrate/settings.txt"));
-        assert!(new.ends_with("recalibrate/settings.txt"));
+        let new = rel(&root, &find(&root, "SEPLUGINS/calibrate/settings.txt")).unwrap();
+        assert!(new.eq_ignore_ascii_case("SEPLUGINS/calibrate/settings.txt"));
+        assert!(new.ends_with("calibrate/settings.txt"));
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -199,7 +199,7 @@ mod tests {
         let found = describe(&root, true);
         assert!(found.folder);
         assert_eq!(found.place, root.to_string_lossy());
-        assert!(found.name.starts_with("psp-recalibrate-test-"));
+        assert!(found.name.starts_with("psp-calibrate-test-"));
         let plain = scratch("stick-not");
         assert!(!looks_like_one(&plain));
         std::fs::remove_dir_all(root).unwrap();

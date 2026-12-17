@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs inside the psp-recalibrate-test container (docker/Dockerfile.test); /src is the
+# Runs inside the psp-calibrate-test container (docker/Dockerfile.test); /src is the
 # repository, read-only. Builds the shared C code and the calibration's measuring for this
 # computer and tests them, with every warning an error, and once more with the
 # undefined-behaviour checks.
@@ -9,7 +9,7 @@ set -e
 rm -rf /tmp/t
 mkdir -p /tmp/t
 FLAGS="-std=c99 -O2 -Wall -Wextra -Werror -Wconversion -Wno-sign-conversion -Wno-float-conversion"
-CORE=/src/psp/common/recal_core.c
+CORE=/src/psp/common/cal_core.c
 gcc $FLAGS -o /tmp/t/test_core /src/psp/tests/test_core.c $CORE
 gcc $FLAGS -o /tmp/t/test_measure /src/psp/tests/test_measure.c /src/psp/app/measure.c $CORE -lm
 echo "core:"

@@ -14,7 +14,7 @@
   const news = $derived(app.status ? headline(app.status, app.canInstall) : null)
 </script>
 
-<nav class="side" aria-label="PSP-Recalibrate">
+<nav class="side" aria-label="PSP-Calibrate">
   <div class="device" class:none={!app.stick}>
     {#if app.stick}
       <div class="who">

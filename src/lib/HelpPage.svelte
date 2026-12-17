@@ -8,7 +8,7 @@
   <div class="page-head">
     <div>
       <h1 class="page-title">Help</h1>
-      <p class="page-sub">How PSP-Recalibrate fixes the stick, and how to undo it.</p>
+      <p class="page-sub">How PSP-Calibrate fixes the stick, and how to undo it.</p>
     </div>
   </div>
 
@@ -16,7 +16,7 @@
     <h2>How it works</h2>
     <p>
       A worn analog stick no longer comes back to the middle when it is let go, so games see a push that is not
-      there: the character walks by itself, the camera turns. PSP-Recalibrate measures where this PSP's stick really
+      there: the character walks by itself, the camera turns. PSP-Calibrate measures where this PSP's stick really
       rests, how far it reaches, and where it comes to rest when it is let go from each side, and a small plugin
       corrects every reading before a game sees it: the rest point becomes the middle, a dead zone around it (as
       large each way as the stick needs) reads as let go, and the full range is stretched back to the edges. The PSP
@@ -38,7 +38,7 @@
   <section class="surface">
     <h2>Calibrating on the PSP</h2>
     <ol>
-      <li>Start <strong>PSP-Recalibrate</strong> on the PSP (Game, Memory Stick) and choose <strong>Calibrate</strong>.</li>
+      <li>Start <strong>PSP-Calibrate</strong> on the PSP (Game, Memory Stick) and choose <strong>Calibrate</strong>.</li>
       <li><strong>Let go of the stick</strong> and keep the PSP still for a moment while the rest point is measured.</li>
       <li><strong>Turn it round</strong>: push it to the edge and turn it slowly round, three times, then press ✕.</li>
       <li>
@@ -90,9 +90,9 @@
     <h2>On the memory stick</h2>
     <table>
       <tbody>
-        <tr><td><code>SEPLUGINS/recalibrate/recalibrate.prx</code></td><td>The plugin</td></tr>
-        <tr><td><code>SEPLUGINS/recalibrate/settings.txt</code></td><td>The calibration, written by the calibration app (a text file)</td></tr>
-        <tr><td><code>PSP/GAME/Recalibrate/EBOOT.PBP</code></td><td>The calibration app</td></tr>
+        <tr><td><code>SEPLUGINS/calibrate/calibrate.prx</code></td><td>The plugin</td></tr>
+        <tr><td><code>SEPLUGINS/calibrate/settings.txt</code></td><td>The calibration, written by the calibration app (a text file)</td></tr>
+        <tr><td><code>PSP/GAME/Calibrate/EBOOT.PBP</code></td><td>The calibration app</td></tr>
         <tr><td><code>SEPLUGINS/PLUGINS.TXT</code></td><td>ARK-4's plugin list: one line switches the plugin on for games, another for the home screen</td></tr>
       </tbody>
     </table>
@@ -100,6 +100,11 @@
       With PRO or ME custom firmware the plugin's lines are in <code>seplugins/game.txt</code> and
       <code>vsh.txt</code> instead. Nothing else on the memory stick is changed, and every file this app changes or
       deletes is copied to this computer first.
+    </p>
+    <p class="muted">
+      Before version 0.3.0 this was PSP-Recalibrate, with <code>SEPLUGINS/recalibrate/recalibrate.prx</code> and
+      <code>PSP/GAME/Recalibrate</code>. A PSP set up then keeps working as it is, and <strong>Update the PSP</strong>
+      on the Overview moves it over: the calibration and the plugin's lines are kept.
     </p>
     <p class="backups">
       <code class="clip">{app.backups}</code>

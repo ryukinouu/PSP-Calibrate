@@ -1,4 +1,4 @@
-# PSP-Recalibrate settings. The plugin reads them when a game starts; if this file is
+# PSP-Calibrate settings. The plugin reads them when a game starts; if this file is
 # missing or a value in it is wrong, the stick is left exactly as it is.
 format = 1
 date = 2026-12-09 14:03

@@ -5,7 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import type { AppState, Place, Status, Stick, Style, Tuning } from './types.ts'
 
 export const getState = () => invoke<AppState>('get_state')
-/** How PSP-Recalibrate is set up on a stick. */
+/** How PSP-Calibrate is set up on a stick. */
 export const status = (root: string) => invoke<Status>('status', { root })
 
 /** Puts the plugin and the calibration app on the stick and switches the plugin on for games

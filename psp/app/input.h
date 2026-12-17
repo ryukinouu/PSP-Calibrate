@@ -1,10 +1,10 @@
 /*
  * The stick and buttons, once a frame: from the PSP, or from a script when the app's folder
  * holds autotest.txt (for tests in PPSSPP, which has no stick to turn). Reading the PSP also
- * asks the plugin how it is (see ../common/recal_link.h).
+ * asks the plugin how it is (see ../common/cal_link.h).
  */
-#ifndef RECAL_INPUT_H
-#define RECAL_INPUT_H
+#ifndef CAL_INPUT_H
+#define CAL_INPUT_H
 
 typedef struct {
     int x, y;                   /* the stick as it is, 0..255 */

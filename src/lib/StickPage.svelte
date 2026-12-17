@@ -109,7 +109,7 @@
     <div class="empty">
       <Icon name="stick" size={30} stroke={1.6} />
       <strong>Not calibrated yet</strong>
-      <span>Start PSP-Recalibrate on the PSP (Game, Memory Stick) and choose <strong>Calibrate</strong>. It takes about two minutes.</span>
+      <span>Start PSP-Calibrate on the PSP (Game, Memory Stick) and choose <strong>Calibrate</strong>. It takes about two minutes.</span>
       <span>Connect the PSP again afterwards to see and adjust the result here.</span>
     </div>
   {:else if settings.state === 'bad'}
@@ -203,7 +203,7 @@
             a new analog stick (an inexpensive part for the PSP-3000) is the lasting fix.
           </p>
         {/if}
-        <p class="muted small">To measure again, start PSP-Recalibrate on the PSP and choose Calibrate.</p>
+        <p class="muted small">To measure again, start PSP-Calibrate on the PSP and choose Calibrate.</p>
       </section>
     </div>
 

@@ -16,7 +16,7 @@ export interface AppState {
   backups: string
 }
 
-/** A file of PSP-Recalibrate's on the stick, compared with the one this program has. */
+/** A file of PSP-Calibrate's on the stick, compared with the one this program has. */
 export type FileState = 'missing' | 'current' | 'different'
 /** The kind of plugin list: ARK-4's PLUGINS.TXT, or PRO and ME's game.txt and vsh.txt. */
 export type Style = 'ark' | 'classic'
@@ -86,6 +86,8 @@ export interface Status {
   home: boolean
   settings: SettingsView
   paths: { plugin: string; settings: string; app: string; list: string }
+  /** The stick has files or lines from before version 0.3.0, when this was PSP-Recalibrate. */
+  earlier: boolean
 }
 
 export type Page = 'overview' | 'stick' | 'help'

@@ -6,10 +6,10 @@
 </script>
 
 <div class="welcome">
-  <AppIcon name="Recalibrate" accent="#fbbf24" glyph="stick" size={64} />
+  <AppIcon name="Calibrate" accent="#fbbf24" glyph="stick" size={64} />
   <h1>Connect your PSP</h1>
   <p class="lead">
-    PSP-Recalibrate puts a small plugin on the PSP that fixes a drifting stick in every game. Once it is
+    PSP-Calibrate puts a small plugin on the PSP that fixes a drifting stick in every game. Once it is
     installed and calibrated, the PSP does it by itself: no cable, no computer.
   </p>
 

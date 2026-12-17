@@ -12,14 +12,24 @@ use std::path::{Path, PathBuf};
 
 use crate::{os, stick};
 
-/// The app's data folder: `%APPDATA%\PSP-Recalibrate` on Windows, `~/Library/Application
-/// Support/PSP-Recalibrate` on macOS, `$XDG_CONFIG_HOME/PSP-Recalibrate`
-/// (`~/.config/PSP-Recalibrate`) on Linux. `PSP_RECALIBRATE_DATA` names another one, for tests.
+/// The data folder's name.
+pub const DATA_FOLDER: &str = "PSP-Calibrate";
+/// The environment variable that names another data folder, for tests.
+pub const DATA_VARIABLE: &str = "PSP_CALIBRATE_DATA";
+
+/// The app's data folder: `%APPDATA%\PSP-Calibrate` on Windows, `~/Library/Application
+/// Support/PSP-Calibrate` on macOS, `$XDG_CONFIG_HOME/PSP-Calibrate`
+/// (`~/.config/PSP-Calibrate`) on Linux. `PSP_CALIBRATE_DATA` names another one, for tests.
 pub fn data_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("PSP_RECALIBRATE_DATA") {
+    if let Some(dir) = std::env::var_os(DATA_VARIABLE) {
         return PathBuf::from(dir);
     }
-    base(|name| std::env::var_os(name)).unwrap_or_else(std::env::temp_dir).join("PSP-Recalibrate")
+    named(DATA_FOLDER)
+}
+
+/// The folder called `name` where programs keep their settings on this system.
+pub fn named(name: &str) -> PathBuf {
+    base(|name| std::env::var_os(name)).unwrap_or_else(std::env::temp_dir).join(name)
 }
 
 /// The folder for programs' settings, from the environment (`var`).
@@ -171,27 +181,27 @@ mod tests {
         let mut changes = Changes::new(&root, "install");
         changes.write("SEPLUGINS/PLUGINS.TXT", b"new list").unwrap();
         changes.write("SEPLUGINS/PLUGINS.TXT", b"newer list").unwrap();
-        changes.write("SEPLUGINS/recalibrate/recalibrate.prx", b"plugin").unwrap();
+        changes.write("SEPLUGINS/calibrate/calibrate.prx", b"plugin").unwrap();
         assert_eq!(std::fs::read(root.join("SEPLUGINS/PLUGINS.TXT")).unwrap(), b"newer list");
-        assert_eq!(std::fs::read(root.join("SEPLUGINS/recalibrate/recalibrate.prx")).unwrap(), b"plugin");
+        assert_eq!(std::fs::read(root.join("SEPLUGINS/calibrate/calibrate.prx")).unwrap(), b"plugin");
         assert!(!root.join("SEPLUGINS/PLUGINS.TXT.new").exists());
         let backup = changes.backup().unwrap().to_path_buf();
         assert!(backup.starts_with(data.join("backups")));
         assert!(backup.file_name().unwrap().to_string_lossy().ends_with(" install"));
         // The list as it was before this change, not in between; a new file has nothing to keep.
         assert_eq!(std::fs::read(backup.join("SEPLUGINS/PLUGINS.TXT")).unwrap(), b"old list");
-        assert!(!backup.join("SEPLUGINS/recalibrate").exists());
+        assert!(!backup.join("SEPLUGINS/calibrate").exists());
 
         let mut again = Changes::new(&root, "remove");
-        again.write("SEPLUGINS/recalibrate/recalibrate.prx", b"plugin").unwrap();
+        again.write("SEPLUGINS/calibrate/calibrate.prx", b"plugin").unwrap();
         assert!(again.backup().is_none(), "the same bytes are not written again");
-        again.remove("SEPLUGINS/recalibrate/recalibrate.prx").unwrap();
-        again.remove("SEPLUGINS/recalibrate/not-there.txt").unwrap();
-        again.remove_empty_folder("SEPLUGINS/recalibrate");
-        assert!(!root.join("SEPLUGINS/recalibrate").exists());
+        again.remove("SEPLUGINS/calibrate/calibrate.prx").unwrap();
+        again.remove("SEPLUGINS/calibrate/not-there.txt").unwrap();
+        again.remove_empty_folder("SEPLUGINS/calibrate");
+        assert!(!root.join("SEPLUGINS/calibrate").exists());
         let second = again.backup().unwrap();
         assert_ne!(second, backup);
-        assert_eq!(std::fs::read(second.join("SEPLUGINS/recalibrate/recalibrate.prx")).unwrap(), b"plugin");
+        assert_eq!(std::fs::read(second.join("SEPLUGINS/calibrate/calibrate.prx")).unwrap(), b"plugin");
         std::fs::remove_dir_all(root).unwrap();
     }
 

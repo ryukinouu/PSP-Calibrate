@@ -1,6 +1,6 @@
 /* The app's letters, baked at the sizes it uses by tools/bake_font.py (font_data.c). */
-#ifndef RECAL_FONT_H
-#define RECAL_FONT_H
+#ifndef CAL_FONT_H
+#define CAL_FONT_H
 
 typedef struct {
     unsigned int offset;        /* of its picture in the face's bits */

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
     let psp = Path::new("..").join("out").join("psp");
-    for name in ["recalibrate.prx", "EBOOT.PBP"] {
+    for name in ["calibrate.prx", "EBOOT.PBP"] {
         let from = psp.join(name);
         println!("cargo:rerun-if-changed={}", from.display());
         let bytes = std::fs::read(&from).unwrap_or_default();

@@ -1,4 +1,4 @@
-//! PSP-Recalibrate on the computer: puts the stick-drift plugin and its calibration app on a
+//! PSP-Calibrate on the computer: puts the stick-drift plugin and its calibration app on a
 //! PSP's memory stick, switches the plugin on, and shows and changes the calibration. See
 //! README.md at the repository root for how the parts fit together.
 
@@ -6,6 +6,7 @@ pub mod changes;
 pub mod cli;
 mod commands;
 pub mod core;
+pub mod earlier;
 pub mod mounts;
 pub mod payload;
 pub mod plugins;
@@ -70,6 +71,7 @@ fn show_window(app: &AppHandle) {
 
 pub fn run() {
     os::prepare_web_view();
+    earlier::settle();
     let args = cli::parse(std::env::args().skip(1));
     let offscreen = args.offscreen;
     let mut builder = tauri::Builder::default();
@@ -112,7 +114,7 @@ pub fn run() {
             commands::show_backups,
         ])
         .run(tauri::generate_context!())
-        .expect("PSP-Recalibrate could not start");
+        .expect("PSP-Calibrate could not start");
 }
 
 #[cfg(test)]

@@ -2,7 +2,9 @@
 //! (build.rs takes them from out/psp, where build-psp.sh puts them).
 
 /// The calibration app's folder in `PSP/GAME`.
-pub const APP_FOLDER: &str = "PSP/GAME/Recalibrate";
+pub const APP_FOLDER: &str = "PSP/GAME/Calibrate";
+/// Its folder while this was called PSP-Recalibrate (versions before 0.3.0).
+pub const EARLIER_APP_FOLDER: &str = "PSP/GAME/Recalibrate";
 
 #[derive(Debug, Clone, Copy)]
 pub struct Payload {
@@ -14,7 +16,7 @@ impl Payload {
     /// The files this program was built with. Empty if the PSP parts were not built first.
     pub fn built_in() -> Payload {
         Payload {
-            plugin: include_bytes!(concat!(env!("OUT_DIR"), "/recalibrate.prx")),
+            plugin: include_bytes!(concat!(env!("OUT_DIR"), "/calibrate.prx")),
             app: include_bytes!(concat!(env!("OUT_DIR"), "/EBOOT.PBP")),
         }
     }

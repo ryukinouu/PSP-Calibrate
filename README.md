@@ -1,4 +1,4 @@
-# PSP-Recalibrate
+# PSP-Calibrate
 
 A fix for a drifting analog stick on the PSP, done by the PSP itself. A small plugin corrects the
 stick in every game: it is calibrated once on the PSP, and from then on the PSP runs the
@@ -6,16 +6,19 @@ correction by itself whenever the plugin is switched on, with no cable and no co
 calibration app on the PSP measures the stick and shows it, and a program for Windows, Linux and
 macOS installs both, switches the plugin on and off, and adjusts the correction.
 
-Part of Raven Suite, where it is the app called **Recalibrate**.
+Part of Raven Suite, where it is the app called **Calibrate**.
+
+Before version 0.3.0 this was PSP-Recalibrate. A PSP set up then keeps working as it is, and the
+program moves it over to the new names (the calibration is kept) when it updates the PSP.
 
 ![The calibration app on the PSP, after measuring: the stick as it is (ring), let go from below, where it stays (box), and what games get (amber dot, in the middle)](docs/screenshots/psp-calibrated.png)
 
 | Part | What it is | Where it goes on the memory stick |
 |---|---|---|
-| The plugin | `recalibrate.prx`, for ARK-4 (and PRO or ME) custom firmware | `SEPLUGINS/recalibrate/recalibrate.prx`, and a line in the plugin list |
-| Its settings | `settings.txt`, a short text file written by the calibration app | `SEPLUGINS/recalibrate/settings.txt` |
-| The calibration app | `EBOOT.PBP`, a homebrew app (Game, Memory Stick, PSP-Recalibrate) | `PSP/GAME/Recalibrate/EBOOT.PBP` |
-| The PC program | `PSP-Recalibrate.exe` for Windows 10 / 11, `PSP-Recalibrate-linux-x86_64.AppImage` for Linux and `PSP-Recalibrate-macos.zip` for macOS (see [Linux and macOS](#linux-and-macos)); the plugin and the app are built into each | Nowhere: it runs on the computer |
+| The plugin | `calibrate.prx`, for ARK-4 (and PRO or ME) custom firmware | `SEPLUGINS/calibrate/calibrate.prx`, and a line in the plugin list |
+| Its settings | `settings.txt`, a short text file written by the calibration app | `SEPLUGINS/calibrate/settings.txt` |
+| The calibration app | `EBOOT.PBP`, a homebrew app (Game, Memory Stick, PSP-Calibrate) | `PSP/GAME/Calibrate/EBOOT.PBP` |
+| The PC program | `PSP-Calibrate.exe` for Windows 10 / 11, `PSP-Calibrate-linux-x86_64.AppImage` for Linux and `PSP-Calibrate-macos.zip` for macOS (see [Linux and macOS](#linux-and-macos)); the plugin and the app are built into each | Nowhere: it runs on the computer |
 
 It is made for the PSP-3000 with ARK-4. The other models have the same stick and should work the
 same; a PSP Go's internal storage (`ef0:`) is looked for by the plugin and the app, but has not
@@ -24,10 +27,10 @@ been tried, and a plugin list with no other `ef0:` lines in it gets an `ms0:` li
 ## Using it
 
 1. **Install.** Connect the PSP with its USB cable and open **Settings → USB Connection** on it.
-   Start PSP-Recalibrate on the computer: it finds the PSP and offers **Install on the PSP**. That
+   Start PSP-Calibrate on the computer: it finds the PSP and offers **Install on the PSP**. That
    copies the plugin and the calibration app and switches the plugin on for games. Then leave USB
    mode.
-2. **Calibrate on the PSP.** Start **PSP-Recalibrate** in Game, Memory Stick, and choose
+2. **Calibrate on the PSP.** Start **PSP-Calibrate** in Game, Memory Stick, and choose
    **Calibrate**. Three steps, about two minutes:
    1. *Let go of the stick* and keep the PSP still: the rest point is measured once the stick has
       kept still for a second and a half.
@@ -88,7 +91,7 @@ Any of these, from the gentlest:
 - **From the PC program:** **Switch off** (everything stays on the PSP), or **Remove** (deletes the
   plugin, its settings and the calibration app, and takes its lines out of the plugin list).
 - **By hand:** in `SEPLUGINS/PLUGINS.TXT`, change the line's `on` to `off`, or delete the line, or
-  delete the folder `SEPLUGINS/recalibrate`.
+  delete the folder `SEPLUGINS/calibrate`.
 
 The plugin itself never keeps a game from starting: without settings, with settings it cannot
 read, or if the PSP's system is not as it expects, it leaves the stick exactly as it is.
@@ -114,7 +117,7 @@ PSPSDK alone.
 
 ### The correction
 
-For each reading (x and y from 0 to 255; `psp/common/recal_core.c`, integers only):
+For each reading (x and y from 0 to 255; `psp/common/cal_core.c`, integers only):
 
 1. The stick is measured from its own rest point, not from 128.
 2. Each half of each axis is scaled by how far the stick reached that way when it was calibrated,
@@ -157,14 +160,14 @@ in games, but replacing the analog stick (an inexpensive part for the PSP-3000) 
 
 ### The settings file
 
-`SEPLUGINS/recalibrate/settings.txt`, plain text, one `key = value` a line; `#` starts a comment.
+`SEPLUGINS/calibrate/settings.txt`, plain text, one `key = value` a line; `#` starts a comment.
 The calibration app writes it (and keeps the one it replaces as `settings.bak`); the PC program
 changes only the tuning in it and keeps the measurement. The plugin reads it once, as a game
 starts. A value out of range, a missing measurement or a file of 2 KB or more means the plugin
 leaves the stick as it is. Unknown keys are skipped, and a later `format` is refused.
 
 ```ini
-# PSP-Recalibrate settings. The plugin reads them when a game starts; if this file is
+# PSP-Calibrate settings. The plugin reads them when a game starts; if this file is
 # missing or a value in it is wrong, the stick is left exactly as it is.
 format = 2
 date = 2026-12-10 09:30
@@ -224,11 +227,11 @@ puts the new plugin and app on the PSP together.
 ARK-4: one line in `SEPLUGINS/PLUGINS.TXT`, and one more if the home screen is switched on:
 
 ```
-game, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on
-vsh, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, on
+game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on
+vsh, ms0:/SEPLUGINS/calibrate/calibrate.prx, on
 ```
 
-PRO and ME: `ms0:/SEPLUGINS/recalibrate/recalibrate.prx 1` in `seplugins/game.txt` (and
+PRO and ME: `ms0:/SEPLUGINS/calibrate/calibrate.prx 1` in `seplugins/game.txt` (and
 `vsh.txt`). The PC program sees which kind a stick has from what is on it, and asks where it
 cannot tell. Other lines, comments and the file's line endings and encoding are left as they
 were. A line of ours for `always` or `all` is switched off for either place, never rewritten.
@@ -246,8 +249,8 @@ the plugin uses.
 
 Every file it writes on the PSP is written beside its place first and moved into place when it
 is complete. Every file it replaces or deletes on the PSP is copied to the computer first, into
-`%APPDATA%\PSP-Recalibrate\backups\<date and time> <what>\` (on Linux
-`~/.config/PSP-Recalibrate/backups`, on macOS `~/Library/Application Support/PSP-Recalibrate/backups`),
+`%APPDATA%\PSP-Calibrate\backups\<date and time> <what>\` (on Linux
+`~/.config/PSP-Calibrate/backups`, on macOS `~/Library/Application Support/PSP-Calibrate/backups`),
 with the file's place on the stick under it. The Help page has a button that opens the folder.
 
 ## Linux and macOS
@@ -258,16 +261,16 @@ core run on Linux and on a Mac, and each program is started there once on a stan
 
 ### Linux
 
-`PSP-Recalibrate-linux-x86_64.AppImage` is for 64-bit (x86_64) Linux on X11 or Wayland: Ubuntu
+`PSP-Calibrate-linux-x86_64.AppImage` is for 64-bit (x86_64) Linux on X11 or Wayland: Ubuntu
 22.04 or newer, Fedora, Debian 12, Mint and the like. One file, nothing to install.
 
 1. Make the AppImage a program and start it:
-   `chmod +x PSP-Recalibrate-linux-x86_64.AppImage && ./PSP-Recalibrate-linux-x86_64.AppImage`
+   `chmod +x PSP-Calibrate-linux-x86_64.AppImage && ./PSP-Calibrate-linux-x86_64.AppImage`
    (or **Properties → Allow executing file as program** in the file manager, then double-click).
    An AppImage needs FUSE 2: if it does not start, install it (`sudo apt install libfuse2` on
    Ubuntu 22.04, `libfuse2t64` on 24.04), or start it with `--appimage-extract-and-run`.
 2. Put the PSP in USB mode. The desktop mounts its memory stick (under `/media/<you>` or
-   `/run/media/<you>`), and PSP-Recalibrate finds it there by itself; one mounted under `/mnt` is
+   `/run/media/<you>`), and PSP-Calibrate finds it there by itself; one mounted under `/mnt` is
    found too. It reads the system's list of mounted volumes (`/proc/self/mounts`) and only looks
    at drives, never at network shares.
 
@@ -280,20 +283,20 @@ WebKitGTK and GTK with it, but not the Wayland and graphics libraries, which hav
 system's own.
 
 A FAT memory stick may show its folders in small letters on Linux (`psp`, `seplugins`):
-PSP-Recalibrate finds them in any capitals, and makes new ones the way the PSP names them.
+PSP-Calibrate finds them in any capitals, and makes new ones the way the PSP names them.
 
 ### macOS
 
-`PSP-Recalibrate-macos.zip` holds `PSP-Recalibrate.app`, for macOS 10.15 or newer on Apple
+`PSP-Calibrate-macos.zip` holds `PSP-Calibrate.app`, for macOS 10.15 or newer on Apple
 silicon and Intel Macs.
 
-1. Unzip it and move `PSP-Recalibrate.app` to **Applications**.
+1. Unzip it and move `PSP-Calibrate.app` to **Applications**.
 2. The app is not from the App Store and is not notarized, so the first time macOS refuses to open
    it. Open it once, close the message, then go to **System Settings → Privacy & Security**, and
-   by "PSP-Recalibrate was blocked" press **Open Anyway** (and confirm). After that it opens like
+   by "PSP-Calibrate was blocked" press **Open Anyway** (and confirm). After that it opens like
    any app.
 3. Put the PSP in USB mode: its memory stick appears in Finder and in `/Volumes`, and
-   PSP-Recalibrate finds it there by itself. The first time, macOS asks whether PSP-Recalibrate may
+   PSP-Calibrate finds it there by itself. The first time, macOS asks whether PSP-Calibrate may
    use files on a removable volume: allow it.
 
 ## Building and testing
@@ -303,10 +306,10 @@ with Pillow for the pictures and the PPSSPP test.
 
 ```sh
 P="$(pwd -W)"
-# The PSP parts: out/psp/recalibrate.prx and out/psp/EBOOT.PBP
+# The PSP parts: out/psp/calibrate.prx and out/psp/EBOOT.PBP
 MSYS_NO_PATHCONV=1 docker run --rm -v "$P:/src:ro" -v "$P/out/psp:/out" pspdev/pspdev sh /src/build-psp.sh
-# The correction and the measuring, tested on this computer (once: docker build -t psp-recalibrate-test -f docker/Dockerfile.test docker)
-MSYS_NO_PATHCONV=1 docker run --rm -v "$P:/src:ro" psp-recalibrate-test sh /src/psp/tests/run-tests.sh
+# The correction and the measuring, tested on this computer (once: docker build -t psp-calibrate-test -f docker/Dockerfile.test docker)
+MSYS_NO_PATHCONV=1 docker run --rm -v "$P:/src:ro" psp-calibrate-test sh /src/psp/tests/run-tests.sh
 # The calibration app's tour in PPSSPP: every screen, and the settings file it saves
 python tools/run_in_ppsspp.py --ppsspp C:/path/to/ppsspp_win
 
@@ -315,8 +318,8 @@ npm install
 npm run check && npm test                 # types, interface tests (the preview's correction against the C one)
 (cd src-tauri && cargo test)              # the core: settings file, plugin lists, installing, backups
 npm run tauri dev                         # the program with live reload
-npm run exe                               # out/PSP-Recalibrate.exe (on Windows)
-npm run bundle                            # out/PSP-Recalibrate-linux-x86_64.AppImage on Linux, out/PSP-Recalibrate-macos.zip on a Mac
+npm run exe                               # out/PSP-Calibrate.exe (on Windows)
+npm run bundle                            # out/PSP-Calibrate-linux-x86_64.AppImage on Linux, out/PSP-Calibrate-macos.zip on a Mac
 npm run e2e                               # the built Windows program from end to end, on a stand-in stick
 ```
 
@@ -340,7 +343,7 @@ No PSP is needed for any of these.
   `psp/app/tests/states.expected` and the settings files there; the pictures go to
   `out/ppsspp-shots`.
 - `npm run e2e` makes a stand-in memory stick (a folder laid out like one, with ARK-4 and two
-  other plugins), starts `out/PSP-Recalibrate.exe` on it with its window off the screen, and
+  other plugins), starts `out/PSP-Calibrate.exe` on it with its window off the screen, and
   works it through WebView2's debugging port: install, calibrate (by writing the file the app
   writes), adjust, switch, damage the settings, remove; it checks the stick's files and the
   backups after each step. Pictures go to `out/e2e`.
@@ -352,7 +355,7 @@ window off the screen.
 
 | Where | What |
 |---|---|
-| `psp/common/recal_core.c` | The correction and the settings file, shared by the plugin, the app and the tests |
+| `psp/common/cal_core.c` | The correction and the settings file, shared by the plugin, the app and the tests |
 | `psp/plugin/` | The plugin: the hooks, the settings, the in-game re-centre |
 | `psp/app/` | The calibration app: `main.c` (screens), `measure.c` (the calibration's steps), `gfx.c` (drawing), `input.c` (the stick, or the test script), `store.c` (the files) |
 | `psp/tests/` | The C tests, run on the computer |
@@ -369,8 +372,8 @@ Tauri 2 (Rust) with a Svelte 5 interface, in Raven Suite's look (`src/theme.css`
 
 ## Releasing
 
-A release is the three programs (`PSP-Recalibrate.exe`, `PSP-Recalibrate-linux-x86_64.AppImage`
-and `PSP-Recalibrate-macos.zip`) in the public `ryukinouu/raven-suite-releases`, tagged
+A release is the three programs (`PSP-Calibrate.exe`, `PSP-Calibrate-linux-x86_64.AppImage`
+and `PSP-Calibrate-macos.zip`) in the public `ryukinouu/raven-suite-releases`, tagged
 `calibrate-vX.Y.Z` after the app's name in the hub, with the notes from `release-notes/`.
 Pushing a tag `vX.Y.Z` makes it: the Release workflow builds the PSP parts, builds and tests the
 program for each system with them built in, signs the Windows one and publishes all three. The
@@ -382,7 +385,7 @@ without them.
 
 ## License
 
-Copyright (C) 2026 Mahir Hassan. PSP-Recalibrate is free software: you can share and change it under the GNU General Public License, version 3 or
+Copyright (C) 2026 Mahir Hassan. PSP-Calibrate is free software: you can share and change it under the GNU General Public License, version 3 or
 (at your option) any later version. See [LICENSE](LICENSE).
 
 The licence covers the code, not the Raven Suite name, the raven logo or the apps' names and

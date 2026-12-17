@@ -36,6 +36,7 @@ function status(change: Partial<Status> = {}): Status {
     home: false,
     settings: { state: 'ok', calibration },
     paths: { plugin: '', settings: '', app: '', list: '' },
+    earlier: false,
     ...change,
   }
 }
@@ -48,6 +49,12 @@ test('the headline names what matters most', () => {
   assert.equal(headline(status({ app: 'missing' }), true).title, 'Ready to update')
   // A build without the PSP's files cannot update, so it does not offer to.
   assert.equal(headline(status({ plugin: 'different' }), false).title, 'Fixing the stick')
+  // A PSP set up before the new name is updated like any other version, and told why.
+  const was = headline(status({ plugin: 'different', app: 'different', earlier: true }), true)
+  assert.equal(was.title, 'Ready to update')
+  assert.ok(was.text.includes('PSP-Recalibrate') && was.text.includes('the calibration is kept'))
+  assert.equal(headline(status({ earlier: true }), true).title, 'Ready to update', 'a line or a file left from then')
+  assert.equal(headline(status({ plugin: 'different', earlier: true }), false).title, 'Fixing the stick')
   assert.equal(headline(status({ games: false }), true).title, 'Switched off')
   assert.equal(headline(status({ settings: { state: 'missing' } }), true).tone, 'warn')
   const bad = headline(status({ settings: { state: 'bad', line: 7, reason: 'Line 7 is not as the plugin reads it.' } }), true)

@@ -3,8 +3,8 @@
  * from one frame to the next (cards, labels, the stick's gate) is drawn once into a background
  * picture; each frame starts from a copy of it and adds what moves (the dots, the numbers).
  */
-#ifndef RECAL_GFX_H
-#define RECAL_GFX_H
+#ifndef CAL_GFX_H
+#define CAL_GFX_H
 
 #include "font.h"
 

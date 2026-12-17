@@ -2,7 +2,7 @@
 """Plays the calibration app's tour in PPSSPP and checks it.
 
 Installs the built EBOOT.PBP (out/psp/EBOOT.PBP) into a folder of its own on PPSSPP's memory
-stick (PSP/GAME/RecalibrateTest), with a script that drives the app (psp/app/tests/tour.txt),
+stick (PSP/GAME/CalibrateTest), with a script that drives the app (psp/app/tests/tour.txt),
 starts PPSSPP, waits for the script to finish, and turns the pictures it took into PNG files
 (out/ppsspp-shots). Then a second, short run with the plugin switched off and a damaged
 settings file. A test run keeps its settings and plugin files in the test folder, so nothing
@@ -31,9 +31,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "psp" / "app" / "tests"
 EBOOT = ROOT / "out" / "psp" / "EBOOT.PBP"
-PLUGIN = ROOT / "out" / "psp" / "recalibrate.prx"
+PLUGIN = ROOT / "out" / "psp" / "calibrate.prx"
 EXECUTABLES = ("PPSSPPWindows64.exe", "PPSSPPWindows.exe", "PPSSPPSDL", "ppsspp")
-TEST_FOLDER = "RecalibrateTest"
+TEST_FOLDER = "CalibrateTest"
 
 RUNS = [
     # script, what to put in place first
@@ -78,11 +78,11 @@ def prepare(app_dir: Path, script: str, setup: str) -> None:
     shutil.copy2(EBOOT, app_dir / "EBOOT.PBP")
     shutil.copy2(TESTS / script, app_dir / "autotest.txt")
     if setup == "plugin-off":
-        folder = app_dir / "SEPLUGINS" / "recalibrate"
+        folder = app_dir / "SEPLUGINS" / "calibrate"
         folder.mkdir(parents=True)
-        shutil.copy2(PLUGIN, folder / "recalibrate.prx")
+        shutil.copy2(PLUGIN, folder / "calibrate.prx")
         (app_dir / "SEPLUGINS" / "PLUGINS.TXT").write_bytes(
-            b"vsh, ms0:/SEPLUGINS/other.prx, on\r\ngame, ms0:/SEPLUGINS/recalibrate/recalibrate.prx, off\r\n")
+            b"vsh, ms0:/SEPLUGINS/other.prx, on\r\ngame, ms0:/SEPLUGINS/calibrate/calibrate.prx, off\r\n")
         (folder / "settings.txt").write_bytes(b"format = 1\ncenter_x = 300\n")
 
 
@@ -152,7 +152,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if not EBOOT.is_file() or not PLUGIN.is_file():
-        raise SystemExit("Build the PSP parts first (see README): out/psp/EBOOT.PBP and recalibrate.prx.")
+        raise SystemExit("Build the PSP parts first (see README): out/psp/EBOOT.PBP and calibrate.prx.")
     exe = find_executable(args.ppsspp)
     app_dir = args.ppsspp / "memstick" / "PSP" / "GAME" / TEST_FOLDER
     if args.out.is_dir():
@@ -170,7 +170,7 @@ def main() -> int:
         written = convert_shots(shots, args.out)
         print(f"    {len(written)} pictures")
         if setup == "fresh":
-            settings = app_dir / "SEPLUGINS" / "recalibrate"
+            settings = app_dir / "SEPLUGINS" / "calibrate"
             if not compare("the saved settings differ from settings.expected",
                            lines_of(settings / "settings.txt"), lines_of(TESTS / "settings.expected")):
                 ok = False
@@ -183,7 +183,7 @@ def main() -> int:
             for name in ("settings.txt", "settings.bak"):
                 if (settings / name).is_file():
                     shutil.copyfile(settings / name, args.out / name)
-        elif lines_of(app_dir / "SEPLUGINS" / "recalibrate" / "settings.txt") != ["format = 1", "center_x = 300"]:
+        elif lines_of(app_dir / "SEPLUGINS" / "calibrate" / "settings.txt") != ["format = 1", "center_x = 300"]:
             print("--- the damaged settings file was changed, though nothing was saved")
             ok = False
         if not args.keep:
