@@ -9,6 +9,8 @@ The calibration app on the PSP draws its text with Reader Sans, the copy of Atki
 Next that PSP-Journal's reader uses (`psp/app/font/`). Its letters are baked into the app as small
 pictures (`psp/app/font_data.c`, made by `tools/bake_font.py`); the icon of the PSP app
 (`psp/app/assets/ICON0.PNG`, made by `tools/make_art.py`) has text in it drawn with the same font.
+The plugin's in-game menu has its letters baked in the same way (`psp/plugin/raven/rsfont.c`, made
+by PSP-Connect's `tools/make_hud_font.py`; the licence is also in `psp/plugin/raven/OFL.txt`).
 
 Atkinson Hyperlegible Next is Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors
 (<https://github.com/googlefonts/atkinson-hyperlegible-next>), licensed under the SIL Open Font

@@ -1,9 +1,14 @@
-# PSP-Calibrate plugin: what every module exports, and nothing else.
+# PSP-Calibrate plugin: what every module exports, and what Raven Suite's menus ask it.
 PSP_BEGIN_EXPORTS
 
 PSP_EXPORT_START(syslib, 0, 0x8000)
 PSP_EXPORT_FUNC(module_start)
 PSP_EXPORT_VAR(module_info)
+PSP_EXPORT_END
+
+# For Raven Suite's menus: what the plugin does in this game (menu.h)
+PSP_EXPORT_START(RavenSuite, 0, 0x4001)
+PSP_EXPORT_FUNC_NID(raven_calibrate_state, 0x00000001)
 PSP_EXPORT_END
 
 PSP_END_EXPORTS

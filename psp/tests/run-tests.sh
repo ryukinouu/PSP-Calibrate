@@ -20,3 +20,11 @@ gcc -fsanitize=undefined -fno-sanitize-recover=undefined -o /tmp/t/test_core_ub 
 gcc -fsanitize=undefined -fno-sanitize-recover=undefined -o /tmp/t/test_measure_ub /src/psp/tests/test_measure.c /src/psp/app/measure.c $CORE -lm
 /tmp/t/test_core_ub /src/psp/tests > /tmp/t/ub.txt && /tmp/t/test_measure_ub >> /tmp/t/ub.txt || { cat /tmp/t/ub.txt; exit 1; }
 echo "again with the undefined-behaviour checks: all passed"
+
+# The in-game menu's drawing (psp/plugin/menu.c with Raven Suite's menu, raven/), on a PC: the
+# PSP's functions are stand-ins (psp/tests/stubs). MENU_SHOTS=<folder> keeps its pictures.
+gcc -std=gnu99 -O1 -Wall -Wextra -Werror -Wno-unused-function -Wno-pointer-to-int-cast -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -DRS_TEST=1 -I/src/psp/tests/stubs -I/src/psp/plugin -o /tmp/t/test_menu \
+    /src/psp/tests/test_menu.c /src/psp/plugin/raven/rsui.c /src/psp/plugin/raven/rsfont.c
+echo "menu:"
+/tmp/t/test_menu ${MENU_SHOTS:-}

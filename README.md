@@ -69,6 +69,12 @@ calibration and the same choices when the PSP is connected again:
 - **Re-centre:** when the stick has settled somewhere new, hold **L + R + △** for 2 seconds with
   the stick let go. The rest point is measured again and used until the game is closed (the next
   game uses the saved one again). It can be switched off in the settings.
+- **The menu:** the PS button (HOME on a PSP-1000 or 2000) opens Raven Suite's menu over the game,
+  in place of the PSP's own: a bar for each of the suite's plugins in the game (Calibrate, and
+  Project when it is on), the game's name and the volume, and the PSP's clock and battery. The PS
+  button closes it; holding **START** for 3 seconds quits the game. In a game PSP-Connect takes
+  online, PSP-Connect's menu opens instead (the same, with its chat). With **L** held as the game
+  starts, the PSP's own HOME menu stays.
 
 ### Games first, the home screen if wanted
 
@@ -106,14 +112,33 @@ that are the same in every firmware): `sceCtrlPeekBufferPositive`, `…Negative`
 `sceCtrlReadBufferPositive`, `…Negative` and `sceCtrlSetSamplingMode`. If all five are found, it
 redirects the games' system calls to them to its own functions (the custom firmware's
 `sctrlHENPatchSyscall`); if one is missing, it changes nothing. Its own functions call the
-firmware's first, and then correct the stick in the readings the firmware filled in. Buttons and
-the readings' times are never changed. It corrects only while the game has asked for the stick
-(analog sampling), and starts no thread, keeps nothing in memory but its settings, and never
-writes to the memory stick.
+firmware's first, and then correct the stick in the readings the firmware filled in. The
+readings' times are never changed, and the buttons only while the menu is open (the game then reads
+none, and a stick at rest). It corrects only while the game has asked for the stick (analog
+sampling), and never writes to the memory stick.
 
 The custom firmware's functions it uses (`sctrlHENFindFunction`, `sctrlHENPatchSyscall`) are
 declared in the plugin itself (`psp/plugin/sysctrl.h`, `sysctrl.S`), so it is built with the
 PSPSDK alone.
+
+### The in-game menu
+
+Raven Suite's menu (`psp/plugin/menu.c`), drawn by the same code as PSP-Connect's
+(`psp/plugin/raven/`: `rsmenu.inc`, `rsui.c`, `rsui.h` and `rsfont.c` are the same files in both
+repositories). The PSP's own HOME menu is kept away the way PSP-Connect does it: the game's exit
+callback is not handed to the firmware, which then has no menu to show. Quitting from Raven Suite's
+menu calls that callback, as the firmware would, so the game ends its own way (a reader saves its
+place); one that has not ended 3 seconds later goes back to the home screen. A thread of the plugin
+reads the buttons 50 times a second and opens the menu on HOME, unless PSP-Connect's plugin is in
+the game; the game's `sceDisplaySetFrameBuf` passes through the plugin, which draws the menu on each
+new picture. The PSP's graphics chip draws the panels and the veil over the game, from a block of
+16 KB of the game's memory taken as it starts; without it the processor draws everything. The game's
+name comes from its `PARAM.SFO` (its disc ID where the name has letters the menu's font lacks).
+PSP-Connect's menu asks the plugin whether it corrects the stick, through its library `RavenSuite`.
+
+`psp/tests/run-tests.sh` draws the menu on a PC too (`psp/tests/test_menu.c`; with `MENU_SHOTS=<folder>`
+it keeps the pictures). An empty file `calibrate-menu.log` in the memory stick's root gets a few
+lines about the menu's first pictures in each game.
 
 ### The correction
 

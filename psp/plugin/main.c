@@ -10,14 +10,21 @@
  * full tilt (see ../common/cal_core.h). Buttons and the time of each reading are never changed. The settings
  * come from settings.txt beside the plugin, written by the calibration app on the PSP.
  *
+ * It also brings Raven Suite's in-game menu to every game, on the PS (HOME) key (menu.c). While
+ * the menu is open, the game reads no buttons and a stick at rest.
+ *
  * Rules, in order of importance:
  *   1. Never stop a game or the PSP from starting. module_start always succeeds and is quick;
- *      it reads one small file and puts five hooks in, all or none. Nothing waits on anything.
+ *      it reads one small file and puts five hooks in, all or none, then starts the menu
+ *      (two more hooks and a thread, all or none). Nothing waits on anything.
  *   2. When in doubt, change nothing. Without a settings file, with one that is not right,
  *      while a game reads the buttons only (digital sampling), or with L held as the game
- *      starts, every reading passes through exactly as the firmware gave it.
- *   3. Cheap. A correction is a few dozen integer operations per reading; no thread, no
- *      memory taken, nothing written to the memory stick, ever.
+ *      starts, every reading passes through exactly as the firmware gave it. With L held
+ *      there is no menu either: the PSP's own HOME menu stays.
+ *   3. Cheap. A correction is a few dozen integer operations per reading. The menu's thread
+ *      looks at the buttons 50 times a second while the menu is closed, and draws only while
+ *      it is open; it takes 16 KB of the game's memory for the graphics chip's lists. Nothing is
+ *      written to the memory stick, ever.
  *
  * Kernel code (the firmware's PSP_MODULE_KERNEL), loaded by the custom firmware for games and
  * homebrew: in ARK-4's SEPLUGINS/PLUGINS.TXT as `game, ms0:/SEPLUGINS/calibrate/calibrate.prx, on`.
@@ -29,6 +36,7 @@
 #include "sysctrl.h"
 #include "../common/cal_core.h"
 #include "../common/cal_link.h"
+#include "menu.h"
 
 PSP_MODULE_INFO("PSPCalibrate", PSP_MODULE_KERNEL, 0, 3);
 
@@ -90,6 +98,9 @@ static cal_state g_state;
    digital sampling, and every change goes through the hook below. */
 static volatile int g_analog;
 static volatile int g_recentered;
+
+/* The hooks are in: the plugin corrects in this game (not so with L held as it started) */
+static int g_hooked;
 
 static struct {
     int phase;              /* 0 waiting, 1 held, 2 done until let go */
@@ -255,6 +266,18 @@ static void watch_recenter(u32 buttons, int x, int y)
         recenter((g_rc.sum_x + g_rc.n / 2) / g_rc.n, (g_rc.sum_y + g_rc.n / 2) / g_rc.n);
 }
 
+/* While the menu is open: no buttons, the stick at rest */
+static void quiet(cal_pad *pad, int n, int negative)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        pad[i].buttons = negative ? 0xFFFFFFFFu : 0;
+        pad[i].x = 128;
+        pad[i].y = 128;
+    }
+}
+
 /* After the firmware filled in n readings: the correction, or the answer to the app. */
 static void after(cal_pad *pad, int n, int negative, int ask)
 {
@@ -263,6 +286,10 @@ static void after(cal_pad *pad, int n, int negative, int ask)
 
     if (ask) {
         answer(pad);
+        return;
+    }
+    if (menu_open) {
+        quiet(pad, n, negative);
         return;
     }
     m = g_map;
@@ -365,6 +392,12 @@ static int skip_held(void)
     return n > 0 && (pad.buttons & SKIP_BUTTON) != 0;
 }
 
+/* For the menus (this one's and PSP-Connect's): whether the stick is corrected in this game */
+int raven_calibrate_state(void)
+{
+    return g_hooked && g_map->active;
+}
+
 /* ---- module entry ---------------------------------------------------------------------------- */
 
 int module_start(SceSize args, void *argp)
@@ -386,5 +419,7 @@ int module_start(SceSize args, void *argp)
     /* Every real function is known before the first system call is sent to a hook. */
     for (i = 0; i < NHOOKS; i++)
         sctrlHENPatchSyscall((void *)addr[i], g_hooks[i].hook);
+    g_hooked = 1;
+    menu_start(real_peek_positive);
     return 0;
 }
