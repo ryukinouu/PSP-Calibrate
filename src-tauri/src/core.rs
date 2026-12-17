@@ -422,13 +422,15 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
-    /// The newest folder of copies whose name ends in `what`.
-    fn copies(what: &str) -> PathBuf {
+    /// The newest folder of copies whose name ends in `what` and that holds `file` (other tests
+    /// running at the same time make copies of their own).
+    fn copies(what: &str, file: &str) -> PathBuf {
         let mut found: Vec<PathBuf> = std::fs::read_dir(backups())
             .unwrap()
             .flatten()
             .map(|entry| entry.path())
             .filter(|path| path.file_name().is_some_and(|name| name.to_string_lossy().contains(what)))
+            .filter(|path| path.join(file).exists())
             .collect();
         found.sort_by_key(|path| std::fs::metadata(path).and_then(|m| m.modified()).ok());
         found.pop().unwrap_or_else(|| panic!("no copies of a change called {what}"))
@@ -484,7 +486,7 @@ mod tests {
         assert_eq!((calibration.tuning, calibration.center_x), (tuning, 132));
 
         // Every file that was taken off is on the computer first.
-        let kept = copies(" install");
+        let kept = copies(" install", "PSP/GAME/Recalibrate/EBOOT.PBP");
         assert_eq!(std::fs::read(kept.join("SEPLUGINS/recalibrate/recalibrate.prx")).unwrap(), b"\x7fELF 0.2.4");
         assert_eq!(std::fs::read_to_string(kept.join("SEPLUGINS/recalibrate/settings.txt")).unwrap(), tuned);
         assert_eq!(std::fs::read(kept.join("SEPLUGINS/recalibrate/settings.bak")).unwrap(), b"the one before");
