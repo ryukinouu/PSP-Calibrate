@@ -1,7 +1,7 @@
 {
   "name": "psp-calibrate",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "PSP-Calibrate: fixes a drifting analog stick on the PSP",
   "license": "GPL-3.0-or-later",
   "type": "module",
